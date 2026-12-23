@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232563eb'/%3E%3Cpath d='M5 8.5A2.5 2.5 0 0 1 7.5 6h3l2 2h4A2.5 2.5 0 0 1 19 10.5v5A2.5 2.5 0 0 1 16.5 18h-9A2.5 2.5 0 0 1 5 15.5v-7z' fill='%23fff'/%3E%3C/svg%3E">
+<script>
+try {
+  var s = JSON.parse(localStorage.getItem('explorerSettings') || '{}');
+  var t = s.theme || 'auto';
+  var dark = t === 'dark' || (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.accent = s.accent || 'blue';
+} catch (e) {}
+</script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="nav-row">
+      <div class="nav-buttons">
+        <button id="btnBack" class="btn icon-only" title="Back (Alt+Left)" disabled data-ico="back"></button>
+        <button id="btnForward" class="btn icon-only" title="Forward (Alt+Right)" disabled data-ico="forward"></button>
+        <button id="btnUp" class="btn icon-only" title="Go up one level (Alt+Up)" data-drop-path="" data-ico="up"></button>
+      </div>
+      <div id="addressBox" class="address-box" title="Current path. Click to type a path (Alt+D).">
+        <span class="addr-ico" data-ico="folder"></span>
+        <nav id="breadcrumbs" class="breadcrumbs" aria-label="Current folder"></nav>
+        <input id="pathInput" class="path-input" type="text" spellcheck="false" autocomplete="off" placeholder="Type a path and press Enter" hidden>
+      </div>
+      <div class="search-wrap">
+        <span class="search-ico" data-ico="search"></span>
+        <input id="searchInput" class="search" type="search" placeholder="Search this folder…" autocomplete="off" aria-label="Search by name">
+      </div>
+      <label class="switch ai-switch" title="Show or hide the Local AI panel">
+        <span>AI panel</span>
+        <input type="checkbox" id="aiToggle">
+        <span class="slider"></span>
+      </label>
+      <button id="btnSettings" class="btn icon-only" title="Settings" aria-haspopup="true" aria-expanded="false" data-ico="settings"></button>
+    </div>
+    <div class="toolbar">
+      <button id="btnNewFolder" class="btn"><span class="btn-ico" data-ico="newFolder"></span><span>New folder</span></button>
+      <button id="btnOpen" class="btn"><span class="btn-ico" data-ico="open"></span><span class="btn-label" id="btnOpenLabel">Open</span></button>
+      <button id="btnRename" class="btn"><span class="btn-ico" data-ico="rename"></span><span>Rename</span></button>
+      <button id="btnDelete" class="btn danger"><span class="btn-ico" data-ico="delete"></span><span>Delete</span></button>
+      <button id="btnRefresh" class="btn" title="Refresh (F5)" data-ico="refresh"></button>
+      <div class="spacer"></div>
+      <select id="sortKey" class="select" title="Sort by">
+        <option value="name">Sort: Name</option>
+        <option value="size">Sort: Size</option>
+        <option value="mtime">Sort: Modified</option>
+      </select>
+      <button id="btnSortDir" class="btn small" title="Sort direction">A→Z</button>
+      <button id="btnView" class="btn small" title="Toggle list / icon view">▦</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside id="sidebar" class="sidebar" aria-label="Places"></aside>
+
+    <section class="explorer">
+      <div id="searchInfo" class="search-info" hidden></div>
+      <div id="fileArea" class="file-area list-view" aria-label="Files"></div>
+    </section>
+
+    <aside id="aiPanel" class="ai-panel" hidden>
+      <div class="ai-head">
+        <div>
+          <div class="ai-title">Local AI (Ollama)</div>
+          <div id="aiModelLine" class="ai-sub">Checking…</div>
+        </div>
+        <button id="btnAiRecheck" class="btn small" type="button">Check</button>
+      </div>
+      <div id="aiAlert" class="ai-alert" hidden></div>
+      <div class="ai-target">
+        <select id="aiModel" class="select" title="Ollama model"></select>
+        <div id="aiTargetLine" class="ai-target-line">Select one file or folder.</div>
+      </div>
+      <div id="aiMessages" class="ai-messages"></div>
+      <form id="aiForm" class="ai-form">
+        <textarea id="aiQuestion" rows="2" placeholder="Ask about the selected file or folder…"></textarea>
+        <button id="btnAiSend" class="btn primary" type="submit">Ask</button>
+      </form>
+      <div class="ai-foot">Runs fully offline on this computer. No web search, no outside service.</div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusText">Loading…</span>
+    <span class="tip">Tip: drag items onto a folder, a sidebar place, or the path at the top. Hold Ctrl to copy.</span>
+  </footer>
+</div>
+
+<div id="settingsPop" class="settings-pop" role="dialog" aria-label="Settings" hidden>
+  <div class="settings-head">
+    <h2>Settings</h2>
+    <button id="btnSettingsClose" class="btn ghost small" type="button" data-ico="close" title="Close"></button>
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Theme</div>
+    <div class="seg" data-setting="theme">
+      <button type="button" data-value="light">Light</button>
+      <button type="button" data-value="dark">Dark</button>
+      <button type="button" data-value="auto">Auto</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Accent color</div>
+    <div class="swatches" id="accentRow">
+      <button type="button" class="swatch" data-accent="blue" style="--sw:#2563eb" title="Blue" aria-label="Blue"></button>
+      <button type="button" class="swatch" data-accent="teal" style="--sw:#0d9488" title="Teal" aria-label="Teal"></button>
+      <button type="button" class="swatch" data-accent="violet" style="--sw:#7c3aed" title="Violet" aria-label="Violet"></button>
+      <button type="button" class="swatch" data-accent="amber" style="--sw:#d97706" title="Amber" aria-label="Amber"></button>
+      <button type="button" class="swatch" data-accent="rose" style="--sw:#e11d48" title="Rose" aria-label="Rose"></button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Row density</div>
+    <div class="seg" data-setting="density">
+      <button type="button" data-value="comfortable">Comfortable</button>
+      <button type="button" data-value="compact">Compact</button>
+    </div>
+  </div>
+  <div class="setting-row">
+    <div class="setting-label">Click to open</div>
+    <div class="seg" data-setting="clickOpen">
+      <button type="button" data-value="double">Double-click</button>
+      <button type="button" data-value="single">Single click</button>
+    </div>
+  </div>
+  <div class="setting-row inline">
+    <div>
+      <div class="setting-label">Confirm before delete</div>
+      <div class="setting-hint">Ask before items are removed. They are not sent to the Recycle Bin.</div>
+    </div>
+    <label class="switch" title="Confirm before delete">
+      <input type="checkbox" id="setConfirmDelete">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="setting-row inline" id="handlerRow" hidden>
+    <div>
+      <div class="setting-label">Open folders in this app</div>
+      <div class="setting-hint">Folders open here instead of Windows File Explorer. Turn off to undo.</div>
+    </div>
+    <label class="switch" title="Open folders in this app">
+      <input type="checkbox" id="setFolderHandler">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="setting-row update-row" id="updateRow">
+    <div class="update-head">
+      <div>
+        <div class="setting-label">Updates</div>
+        <div class="setting-hint" id="updateVersion">File Explorer</div>
+      </div>
+      <button id="btnCheckUpdate" class="btn small" type="button">Check for updates</button>
+    </div>
+    <div id="updateNotes" class="update-notes" hidden></div>
+    <div id="updateMsg" class="update-msg" hidden></div>
+    <button id="btnInstallUpdate" class="btn primary small update-install" type="button" hidden>Update now</button>
+  </div>
+  <div class="settings-foot">
+    <button id="btnSettingsReset" class="btn small" type="button">Reset to defaults</button>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<script src="/app.js"></script>
+</body>
+</html>
