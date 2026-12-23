@@ -14,7 +14,7 @@ const MAX_MANIFEST_BYTES = 256 * 1024;
 const MAX_PACKAGE_BYTES = 20 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES = 64 * 1024 * 1024;
 const ALLOWED_TOP = new Set(['electron', 'src', 'public', 'package.json']);
-const REQUIRED_FILES = ['electron/app.js', 'src/server.js', 'public/index.html', 'package.json'];
+const REQUIRED_FILES = ['electron/app.js', 'src/server.js', 'src/settings.js', 'public/index.html', 'package.json'];
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
 
 let config = null; // { updatesDir, relaunch }

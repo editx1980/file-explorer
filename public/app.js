@@ -52,7 +52,14 @@
     confirmDelete: true,
   };
 
+  // Saved preferences put into the page by the local server (window.__EXPLORER_PREFS__).
+  const bootPrefs = (() => {
+    const boot = window.__EXPLORER_PREFS__;
+    return boot && boot.saved && boot.preferences ? boot.preferences : null;
+  })();
+
   function loadSettings() {
+    if (bootPrefs) return { ...DEFAULT_SETTINGS, ...bootPrefs.settings };
     try {
       const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       return { ...DEFAULT_SETTINGS, ...raw };
@@ -61,8 +68,43 @@
     }
   }
 
-  function saveSettings() {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch { /* Storage may be off. */ }
+  function currentPreferences() {
+    return {
+      settings: { ...state.settings },
+      view: state.view,
+      aiEnabled: state.aiEnabled,
+      aiModel: state.aiModel,
+    };
+  }
+
+  // localStorage is only a cache. It gives the page a theme before the settings file
+  // is read, and it is a fallback if the local server cannot save.
+  function cacheSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+      localStorage.setItem('view', state.view);
+      localStorage.setItem('aiEnabled', state.aiEnabled ? '1' : '0');
+      if (state.aiModel) localStorage.setItem('aiModel', state.aiModel);
+      else localStorage.removeItem('aiModel');
+    } catch { /* Storage may be off. */ }
+  }
+
+  // Save to the settings file on the computer, so settings stay after a restart.
+  // Sends run one at a time, so the last click always wins.
+  let prefsSaveSeq = 0;
+  let prefsSaveChain = Promise.resolve();
+  function saveSettings(options = {}) {
+    cacheSettings();
+    const seq = ++prefsSaveSeq;
+    const preferences = currentPreferences();
+    const send = () => callAction('savePreferences', { preferences }).catch((err) => {
+      if (seq === prefsSaveSeq && !options.quiet) {
+        setStatus('Could not save settings: ' + (err && err.message ? err.message : 'unknown error'), true);
+      }
+    });
+    const next = prefsSaveChain.then(send, send);
+    prefsSaveChain = next;
+    return next;
   }
 
   const PLACE_ICONS = {
@@ -81,13 +123,13 @@
     lastIndex: -1,
     sortKey: 'name',
     sortDir: 1,
-    view: localStorage.getItem('view') === 'grid' ? 'grid' : 'list',
+    view: bootPrefs ? (bootPrefs.view === 'grid' ? 'grid' : 'list') : (localStorage.getItem('view') === 'grid' ? 'grid' : 'list'),
     query: '',
     searchItems: null,
     searchTruncated: false,
-    aiEnabled: localStorage.getItem('aiEnabled') !== '0',
+    aiEnabled: bootPrefs ? bootPrefs.aiEnabled !== false : localStorage.getItem('aiEnabled') !== '0',
     aiStatus: null,
-    aiModel: localStorage.getItem('aiModel') || null,
+    aiModel: bootPrefs ? (bootPrefs.aiModel || null) : (localStorage.getItem('aiModel') || null),
     aiTarget: null,
     aiTargetPath: null,
     aiMessages: [],
@@ -876,14 +918,16 @@
       const st = await callAction('aiStatus', {});
       state.aiStatus = st;
       if (!st.ok) {
-        state.aiModel = null;
         $('aiModel').innerHTML = '';
         $('aiModelLine').textContent = 'Not ready';
         setAiAlert(st.message || 'Ollama is not ready.');
         renderAiControls();
         return;
       }
-      if (!state.aiModel || !st.models.includes(state.aiModel)) state.aiModel = st.models[0];
+      if (!state.aiModel || !st.models.includes(state.aiModel)) {
+        state.aiModel = st.models[0];
+        saveSettings();
+      }
       $('aiModel').innerHTML = st.models.map((m) => `<option value="${esc(m)}"${m === state.aiModel ? ' selected' : ''}>${esc(m)}</option>`).join('');
       $('aiModelLine').textContent = 'Model: ' + state.aiModel;
       setAiAlert(null);
@@ -900,7 +944,6 @@
   function applyAiEnabled() {
     $('aiToggle').checked = state.aiEnabled;
     $('aiPanel').hidden = !state.aiEnabled;
-    localStorage.setItem('aiEnabled', state.aiEnabled ? '1' : '0');
     if (state.aiEnabled) aiCheck();
   }
 
@@ -1047,7 +1090,7 @@
     };
     $('btnView').onclick = () => {
       state.view = state.view === 'list' ? 'grid' : 'list';
-      localStorage.setItem('view', state.view);
+      saveSettings();
       render();
     };
 
@@ -1231,11 +1274,12 @@
     $('aiToggle').addEventListener('change', () => {
       state.aiEnabled = $('aiToggle').checked;
       applyAiEnabled();
+      saveSettings();
     });
     $('btnAiRecheck').onclick = aiCheck;
     $('aiModel').addEventListener('change', () => {
       state.aiModel = $('aiModel').value;
-      localStorage.setItem('aiModel', state.aiModel);
+      saveSettings();
       $('aiModelLine').textContent = 'Model: ' + state.aiModel;
     });
     $('aiForm').addEventListener('submit', onAiAsk);
@@ -1250,6 +1294,9 @@
     $('aiToggle').checked = state.aiEnabled;
     $('aiPanel').hidden = !state.aiEnabled;
     renderAiMessages();
+    // First run with the settings file: save the old localStorage values (browser mode)
+    // or write the file with defaults, so later changes have a file to update.
+    if (!bootPrefs) await saveSettings({ quiet: true });
     let health;
     try {
       health = await fetch('/api/health').then((r) => r.json());

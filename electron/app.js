@@ -5,6 +5,7 @@ const path = require('node:path');
 const { app, BrowserWindow, Menu, dialog } = require('electron');
 const { startServer } = require('../src/server');
 const update = require('../src/update');
+const settings = require('../src/settings');
 
 let mainWindow = null;
 let serverHandle = null;
@@ -104,6 +105,10 @@ async function start() {
   // Let the file layer build the "open folder with this app" command.
   process.env.FILE_EXPLORER_EXE = process.execPath;
   if (process.defaultApp) process.env.FILE_EXPLORER_APP_DIR = app.getAppPath();
+  // Keep UI settings in the app's user data folder, not in browser storage.
+  settings.configure({
+    file: process.env.FILE_EXPLORER_SETTINGS_FILE || path.join(app.getPath('userData'), 'settings.json'),
+  });
   // Tell the update layer where to keep packages and how to restart the app.
   update.configure({
     updatesDir: process.env.FILE_EXPLORER_UPDATES_DIR || path.join(app.getPath('userData'), 'updates'),

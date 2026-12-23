@@ -5,6 +5,7 @@ const fsp = fs.promises;
 const path = require('node:path');
 const os = require('node:os');
 const bridge = require('./bridge');
+const settings = require('./settings');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -72,6 +73,19 @@ async function serveStatic(res, urlPath) {
     return;
   }
   const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  if (rel === 'index.html') {
+    // Put saved preferences in the page, so the first paint already has the right theme.
+    try {
+      const boot = await settings.load();
+      const json = JSON.stringify(boot)
+        .replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+      data = Buffer.from(data.toString('utf8').replace('/*__EXPLORER_PREFS__*/null', () => json), 'utf8');
+    } catch {
+      // Keep the plain page. The UI then uses its localStorage values.
+    }
+  }
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(data);
 }

@@ -56,10 +56,10 @@ To publish a new version:
 2. Build the package and feed files. Give a version higher than in `package.json`:
 
    ```bash
-   node tools/make-update.js 1.3.1 "What changed in this version"
+   node tools/make-update.js 1.4.0 "What changed in this version"
    ```
 
-   This writes `release-feed/assets/file-explorer-1.3.1.zip` and `release-feed/assets/latest.json`.
+   This writes `release-feed/assets/file-explorer-1.4.0.zip` and `release-feed/assets/latest.json`.
 3. Deploy `release-feed/` to a Cloudflare-style static host (`worker.js` uses `env.ASSETS.fetch`), or upload only `release-feed/assets/` to any static host and point `FILE_EXPLORER_UPDATE_URL` (or the default in `src/update.js`) at `https://your-host/latest.json`.
 
 Limits: updates replace the app code that the loader starts (`src/`, `public/`, `electron/app.js`, and `package.json`). The update package also holds a copy of `electron/main.js`, but the installed loader ignores it. Changes to the stable loader (`electron/main.js`), the Electron runtime, or dependencies need a new installer. The update packages are hash-checked, not publisher-signed.
@@ -75,6 +75,7 @@ If you fork this project, use your own feed URL in `src/update.js`; the default 
 | `src/fileLayer.js` | All file system work: list, open, rename, delete, mkdir, transfer, search, AI context, places, Windows folder-opener registry. |
 | `src/bridge.js` | Thin action whitelist: one action calls one function. |
 | `src/ai.js` | Ollama-only client: status, models, chat with clear errors. |
+| `src/settings.js` | Saves UI settings and preferences to one JSON file. |
 | `src/update.js` | Update check, zip extraction, hash check, install state. |
 | `src/server.js` | Local HTTP server: static UI, `/api/health`, `/api/action`. |
 | `public/` | UI: `index.html`, `style.css`, `app.js`. |
@@ -92,8 +93,9 @@ If you fork this project, use your own feed URL in `src/update.js`; the default 
 | `HOST` | `127.0.0.1` | Web server bind address (browser mode). The desktop app always uses `127.0.0.1` on a random port. |
 | `PORT` | `3000` | Web server port (browser mode). |
 | `FILE_EXPLORER_UPDATE_URL` | feed URL in `src/update.js` | Use another update feed (also handy for testing). |
+| `FILE_EXPLORER_SETTINGS_FILE` | `%APPDATA%\file-explorer\settings.json` (desktop) or `~/.file-explorer-settings.json` (browser mode) | Use another path for the settings JSON file. |
 
-UI settings are saved in the browser's `localStorage` under `explorerSettings`.
+UI settings, view mode, the AI panel switch, and the AI model are saved in a JSON file on your computer: `%APPDATA%\file-explorer\settings.json` in the desktop app, or `~/.file-explorer-settings.json` in browser mode. The UI also keeps a `localStorage` copy for the first paint and as a fallback. The desktop app starts a new local port on each run, so browser storage alone cannot keep settings between restarts.
 
 ## Notes and limits
 

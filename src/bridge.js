@@ -4,6 +4,7 @@
 const fileLayer = require('./fileLayer');
 const ai = require('./ai');
 const update = require('./update');
+const settings = require('./settings');
 
 const actions = {
   places: () => fileLayer.places(),
@@ -16,6 +17,8 @@ const actions = {
   search: (p) => fileLayer.search({ dir: p.path, query: p.query }),
   folderHandlerStatus: () => fileLayer.folderHandlerStatus(),
   setFolderHandler: (p) => fileLayer.setFolderHandler({ enabled: p.enabled }),
+  loadPreferences: () => settings.load(),
+  savePreferences: (p) => settings.save(p.preferences),
   updateStatus: () => update.status(),
   checkUpdate: () => update.checkUpdate(),
   installUpdate: () => update.installUpdate(),
