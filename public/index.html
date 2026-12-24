@@ -23,6 +23,7 @@ try {
 <body>
 <div id="app">
   <header class="topbar">
+    <div id="tabStrip" class="tab-strip" role="tablist" aria-label="Open tabs"></div>
     <div class="nav-row">
       <div class="nav-buttons">
         <button id="btnBack" class="btn icon-only" title="Back (Alt+Left)" disabled data-ico="back"></button>
@@ -46,19 +47,23 @@ try {
       <button id="btnSettings" class="btn icon-only" title="Settings" aria-haspopup="true" aria-expanded="false" data-ico="settings"></button>
     </div>
     <div class="toolbar">
-      <button id="btnNewFolder" class="btn"><span class="btn-ico" data-ico="newFolder"></span><span>New folder</span></button>
+      <button id="btnNew" class="btn primary" title="New folder (Ctrl+Shift+N)" aria-haspopup="menu" aria-expanded="false"><span class="btn-ico" data-ico="newFolder"></span><span>New</span><span class="caret">▾</span></button>
       <button id="btnOpen" class="btn"><span class="btn-ico" data-ico="open"></span><span class="btn-label" id="btnOpenLabel">Open</span></button>
+      <button id="btnCut" class="btn" title="Cut (Ctrl+X)"><span class="btn-ico" data-ico="cut"></span><span>Cut</span></button>
+      <button id="btnCopy" class="btn" title="Copy (Ctrl+C)"><span class="btn-ico" data-ico="copy"></span><span>Copy</span></button>
+      <button id="btnPaste" class="btn" title="Paste (Ctrl+V)"><span class="btn-ico" data-ico="paste"></span><span>Paste</span></button>
       <button id="btnRename" class="btn"><span class="btn-ico" data-ico="rename"></span><span>Rename</span></button>
       <button id="btnDelete" class="btn danger"><span class="btn-ico" data-ico="delete"></span><span>Delete</span></button>
       <button id="btnRefresh" class="btn" title="Refresh (F5)" data-ico="refresh"></button>
       <div class="spacer"></div>
       <select id="sortKey" class="select" title="Sort by">
         <option value="name">Sort: Name</option>
-        <option value="size">Sort: Size</option>
         <option value="mtime">Sort: Modified</option>
+        <option value="type">Sort: Type</option>
+        <option value="size">Sort: Size</option>
       </select>
       <button id="btnSortDir" class="btn small" title="Sort direction">A→Z</button>
-      <button id="btnView" class="btn small" title="Toggle list / icon view">▦</button>
+      <button id="btnViewMenu" class="btn" title="View options" aria-haspopup="menu" aria-expanded="false"><span class="btn-ico" data-ico="view"></span><span>View</span><span class="caret">▾</span></button>
     </div>
   </header>
 
@@ -67,8 +72,10 @@ try {
 
     <section class="explorer">
       <div id="searchInfo" class="search-info" hidden></div>
-      <div id="fileArea" class="file-area list-view" aria-label="Files"></div>
+      <div id="fileArea" class="file-area view-details" aria-label="Files"></div>
     </section>
+
+    <aside id="sidePane" class="side-pane" aria-label="Preview and details" hidden></aside>
 
     <aside id="aiPanel" class="ai-panel" hidden>
       <div class="ai-head">
@@ -94,7 +101,10 @@ try {
 
   <footer class="statusbar">
     <span id="statusText">Loading…</span>
-    <span class="tip">Tip: drag items onto a folder, a sidebar place, or the path at the top. Hold Ctrl to copy.</span>
+    <span class="status-actions">
+      <button id="btnStatusDetails" class="btn ghost small" type="button" title="Switch to Details view">Details</button>
+      <button id="btnStatusIcons" class="btn ghost small" type="button" title="Switch to Large icons view">Large icons</button>
+    </span>
   </footer>
 </div>
 
@@ -172,6 +182,7 @@ try {
   </div>
 </div>
 
+<div id="menuPop" class="ctx-menu" role="menu" hidden></div>
 <div id="modalRoot"></div>
 <script src="/app.js"></script>
 </body>

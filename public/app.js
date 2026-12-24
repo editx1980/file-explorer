@@ -14,6 +14,10 @@
     rename: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/>',
     delete: '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 12a2 2 0 0 0 2 1.8h6A2 2 0 0 0 17 19l1-12"/><path d="M10 11v5M14 11v5"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/>',
+    cut: '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.1 15.9L18 6M15.9 15.9L6 6"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    paste: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6a1 1 0 0 1 1 1V7H8V5.5a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/>',
+    view: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -50,6 +54,9 @@
     density: 'comfortable',
     clickOpen: 'double',
     confirmDelete: true,
+    showHidden: false,
+    showExtensions: true,
+    checkBoxes: false,
   };
 
   // Saved preferences put into the page by the local server (window.__EXPLORER_PREFS__).
@@ -72,8 +79,14 @@
     return {
       settings: { ...state.settings },
       view: state.view,
+      pane: state.pane,
       aiEnabled: state.aiEnabled,
       aiModel: state.aiModel,
+      pins: state.pins.slice(0, 40),
+      recent: state.recent.slice(0, 12),
+      sortKey: state.sortKey,
+      sortDir: state.sortDir,
+      navPane: state.navPane,
     };
   }
 
@@ -83,6 +96,10 @@
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
       localStorage.setItem('view', state.view);
+      localStorage.setItem('pane', state.pane);
+      localStorage.setItem('sortKey', state.sortKey);
+      localStorage.setItem('sortDir', String(state.sortDir));
+      localStorage.setItem('navPane', state.navPane ? '1' : '0');
       localStorage.setItem('aiEnabled', state.aiEnabled ? '1' : '0');
       if (state.aiModel) localStorage.setItem('aiModel', state.aiModel);
       else localStorage.removeItem('aiModel');
@@ -112,8 +129,34 @@
     Pictures: 'pictures', Music: 'music', Videos: 'videos',
   };
 
+  const HOME = '::home::';
+  const VIEW_KEYS = ['xlarge', 'large', 'medium', 'small', 'listview', 'details', 'tiles', 'content'];
+  const VIEW_LABELS = {
+    xlarge: 'Extra large icons', large: 'Large icons', medium: 'Medium icons', small: 'Small icons',
+    listview: 'List', details: 'Details', tiles: 'Tiles', content: 'Content',
+  };
+
+  function validView(v) {
+    if (v === 'grid') return 'medium';
+    if (v === 'list') return 'details';
+    return VIEW_KEYS.includes(v) ? v : 'details';
+  }
+  function lsGet(key, fallback) {
+    try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; }
+  }
+  const SORT_KEYS = ['name', 'mtime', 'type', 'size'];
+  const initialView = bootPrefs ? validView(bootPrefs.view) : validView(lsGet('view', 'details'));
+  const initialPaneRaw = bootPrefs ? (bootPrefs.pane || 'none') : lsGet('pane', 'none');
+  const initialPane = ['preview', 'details'].includes(initialPaneRaw) ? initialPaneRaw : 'none';
+  const initialSortRaw = bootPrefs ? (bootPrefs.sortKey || 'name') : lsGet('sortKey', 'name');
+  const initialSortKey = SORT_KEYS.includes(initialSortRaw) ? initialSortRaw : 'name';
+  const initialSortDir = bootPrefs ? (bootPrefs.sortDir === -1 ? -1 : 1) : (lsGet('sortDir', '1') === '-1' ? -1 : 1);
+  const initialPins = bootPrefs && Array.isArray(bootPrefs.pins) ? bootPrefs.pins.filter((p) => typeof p === 'string' && p) : [];
+  const initialRecent = bootPrefs && Array.isArray(bootPrefs.recent) ? bootPrefs.recent : [];
+
   const state = {
     cwd: null,
+    atHome: false,
     rel: '.',
     root: null,
     parent: null,
@@ -121,15 +164,23 @@
     items: [],
     selection: new Set(),
     lastIndex: -1,
-    sortKey: 'name',
-    sortDir: 1,
-    view: bootPrefs ? (bootPrefs.view === 'grid' ? 'grid' : 'list') : (localStorage.getItem('view') === 'grid' ? 'grid' : 'list'),
+    sortKey: initialSortKey,
+    sortDir: initialSortDir,
+    view: initialView,
+    pane: initialPane,
+    pins: initialPins,
+    recent: initialRecent,
+    navPane: bootPrefs ? bootPrefs.navPane !== false : lsGet('navPane', '1') !== '0',
+    tabs: [],
+    activeTabId: 0,
+    nextTabId: 1,
+    clipboard: null,
     query: '',
     searchItems: null,
     searchTruncated: false,
-    aiEnabled: bootPrefs ? bootPrefs.aiEnabled !== false : localStorage.getItem('aiEnabled') !== '0',
+    aiEnabled: bootPrefs ? bootPrefs.aiEnabled !== false : lsGet('aiEnabled', '1') !== '0',
     aiStatus: null,
-    aiModel: bootPrefs ? (bootPrefs.aiModel || null) : (localStorage.getItem('aiModel') || null),
+    aiModel: bootPrefs ? (bootPrefs.aiModel || null) : (lsGet('aiModel', '') || null),
     aiTarget: null,
     aiTargetPath: null,
     aiMessages: [],
@@ -335,15 +386,44 @@
     el.className = isError ? 'error' : '';
   }
 
+  function displayName(item) {
+    if (item.isDir || state.settings.showExtensions) return item.name;
+    const i = item.name.lastIndexOf('.');
+    if (i <= 0) return item.name;
+    return item.name.slice(0, i);
+  }
+
+  function formatFullDate(ms) {
+    if (!ms) return '';
+    try { return new Date(ms).toLocaleString(); } catch { return ''; }
+  }
+
+  function pathBase(p) {
+    const parts = String(p || '').split(/[\\/]/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : String(p || '');
+  }
+
+  function normPathKey(p) {
+    if (!state.isWin) return String(p).replace(/\/+$/, '');
+    return String(p).replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase();
+  }
+
+  function quickLabel(p) {
+    const s = String(p).replace(/[\\/]+$/, '');
+    if (/^[A-Za-z]:$/.test(s)) return s;
+    return pathBase(p) || String(p);
+  }
+
   function visibleItems() {
     const source = state.searchItems !== null ? state.searchItems : state.items;
     const dir = state.sortDir;
-    const items = [...source];
+    const items = source.filter((it) => state.settings.showHidden || !it.hidden);
     items.sort((a, b) => {
       if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
       let r;
       if (state.sortKey === 'name') r = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
       else if (state.sortKey === 'size') r = (a.size || 0) - (b.size || 0);
+      else if (state.sortKey === 'type') r = (a.type || '').localeCompare(b.type || '', undefined, { sensitivity: 'base' });
       else r = (a.mtime || 0) - (b.mtime || 0);
       if (r === 0) r = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
       return r * dir;
@@ -360,9 +440,14 @@
   }
 
   // Update selection visuals in place, so rows stay in the DOM and double-click keeps working.
+  function isCutPath(p) {
+    return !!(state.clipboard && state.clipboard.mode === 'cut' && state.clipboard.paths.some((x) => samePath(x, p)));
+  }
+
   function syncSelectionClasses() {
     $('fileArea').querySelectorAll('.item').forEach((el) => {
       el.classList.toggle('selected', state.selection.has(el.dataset.path));
+      el.classList.toggle('cut', isCutPath(el.dataset.path));
     });
   }
 
@@ -372,6 +457,7 @@
     renderStatus();
     renderAiTarget();
     renderAiControls();
+    renderSidePane();
   }
 
   function samePath(a, b) {
@@ -390,21 +476,41 @@
     const box = $('sidebar');
     const p = state.places;
     if (!p) { box.innerHTML = ''; return; }
-    const section = (title, items, fallbackIcon) => {
-      if (!items.length) return '';
-      const rows = items.map((it) => `<button class="sidebar-item" data-path="${esc(it.path)}" data-drop-path="${esc(it.path)}" title="${esc(it.path)}">`
-        + `<span class="icon">${icon(PLACE_ICONS[it.name] || fallbackIcon)}</span>`
-        + `<span class="label">${esc(it.name)}</span></button>`).join('');
-      return `<div class="sidebar-title">${esc(title)}</div>${rows}`;
-    };
+    const homeRow = `<button class="sidebar-item" data-home="1" title="Home"><span class="icon">${icon('home')}</span><span class="label-wrap"><span class="label">Home</span></span></button>`;
+    const quick = [];
+    const seen = new Set();
+    for (const pin of state.pins) {
+      const key = normPathKey(pin);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      quick.push({ path: pin, name: quickLabel(pin), pinned: true, icon: 'folder' });
+    }
+    for (const q of p.quick) {
+      if (q.name === 'Home') continue;
+      const key = normPathKey(q.path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      quick.push({ path: q.path, name: q.name, pinned: false, icon: PLACE_ICONS[q.name] || 'folder' });
+    }
+    const rowHtml = (it, extra) => `<button class="sidebar-item" data-path="${esc(it.path)}" data-drop-path="${esc(it.path)}"${extra || ''} title="${esc(it.path)}">`
+      + `<span class="icon">${icon(it.icon || 'folder')}</span>`
+      + `<span class="label-wrap"><span class="label">${esc(it.name)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ''}</span></button>`;
+    const quickHtml = quick.map((it) => rowHtml(it, it.pinned ? ' data-pin="1"' : '')).join('');
+    const driveHtml = p.drives.map((d) => rowHtml({
+      path: d.path, name: d.name, icon: 'drive', sub: d.free != null ? formatSize(d.free) + ' free' : '',
+    })).join('');
     const note = p.restricted ? '<div class="sidebar-note">Navigation is limited to the start folder.</div>' : '';
-    box.innerHTML = section('Quick access', p.quick, 'folder') + section('This PC', p.drives, 'drive') + note;
+    box.innerHTML = homeRow
+      + (quickHtml ? `<div class="sidebar-title">Quick access</div>${quickHtml}` : '')
+      + (driveHtml ? `<div class="sidebar-title">This PC</div>${driveHtml}` : '')
+      + note;
     renderSidebarCurrent();
   }
 
   function renderSidebarCurrent() {
     $('sidebar').querySelectorAll('.sidebar-item').forEach((el) => {
-      el.classList.toggle('current', samePath(el.dataset.path, state.cwd));
+      const isHome = el.dataset.home === '1';
+      el.classList.toggle('current', isHome ? state.atHome : (!state.atHome && samePath(el.dataset.path, state.cwd)));
     });
   }
 
@@ -424,7 +530,7 @@
     $('breadcrumbs').hidden = true;
     const inp = $('pathInput');
     inp.hidden = false;
-    inp.value = state.cwd || '';
+    inp.value = state.atHome ? '' : (state.cwd || '');
     inp.focus();
     inp.select();
   }
@@ -447,7 +553,7 @@
     const isAbs = isTilde || driveOnly || /^[a-zA-Z]:[\\/]/.test(v) || /^[\\/]/.test(v);
     let target = v;
     if (!isAbs) {
-      const base = state.cwd || '';
+      const base = state.atHome ? ((state.places && state.places.home) || '') : (state.cwd || '');
       const sep = base.endsWith('\\') || base.endsWith('/') ? '' : (state.isWin ? '\\' : '/');
       target = base + sep + v;
     }
@@ -520,6 +626,7 @@
 
   // ---------- Rendering ----------
   function render() {
+    renderTabs();
     renderPath();
     renderToolbar();
     renderFiles();
@@ -527,6 +634,26 @@
     renderStatus();
     renderAiTarget();
     renderAiControls();
+    renderSidePane();
+  }
+
+  function tabTitle(tab) {
+    if (tab.id === state.activeTabId) {
+      if (state.atHome) return 'Home';
+      if (state.crumbs.length) return state.crumbs[state.crumbs.length - 1].name;
+    }
+    if (!tab.path || tab.path === HOME) return 'Home';
+    return pathBase(tab.path);
+  }
+
+  function renderTabs() {
+    const strip = $('tabStrip');
+    if (!strip) return;
+    strip.innerHTML = state.tabs.map((t) => `<div class="tab${t.id === state.activeTabId ? ' active' : ''}" role="tab" aria-selected="${t.id === state.activeTabId}" data-tab="${t.id}" title="${esc(tabTitle(t))}">`
+      + `<span class="tab-ico">${icon(t.path === HOME || !t.path ? 'home' : 'folder')}</span>`
+      + `<span class="tab-title">${esc(tabTitle(t))}</span>`
+      + `<button class="tab-close" type="button" data-close-tab="${t.id}" title="Close tab (Ctrl+W)" aria-label="Close tab">×</button></div>`).join('')
+      + '<button id="btnNewTab" class="tab-new" type="button" title="New tab (Ctrl+T)" aria-label="New tab">+</button>';
   }
 
   function renderPath() {
@@ -534,15 +661,16 @@
     const parts = [];
     state.crumbs.forEach((c, i) => {
       const isLast = i === state.crumbs.length - 1;
-      parts.push(`<button class="crumb${isLast ? ' current' : ''}" data-path="${esc(c.path)}" data-drop-path="${i < state.crumbs.length - 1 ? esc(c.path) : ''}" title="${esc(c.path)}">${esc(c.name)}</button>`);
+      const canDrop = i < state.crumbs.length - 1 && c.path !== HOME;
+      parts.push(`<button class="crumb${isLast ? ' current' : ''}" data-path="${esc(c.path)}" data-drop-path="${canDrop ? esc(c.path) : ''}" title="${esc(c.path === HOME ? 'Home' : c.path)}">${esc(c.name)}</button>`);
       if (!isLast) parts.push('<span class="crumb-sep">›</span>');
     });
     nav.innerHTML = parts.join('');
-    $('addressBox').title = state.cwd || '';
+    $('addressBox').title = state.atHome ? 'Home. Click to type a path (Alt+D).' : (state.cwd || '');
     const up = $('btnUp');
     up.disabled = !state.parent;
     up.dataset.dropPath = state.parent || '';
-    const name = state.crumbs.length ? state.crumbs[state.crumbs.length - 1].name : 'File Explorer';
+    const name = state.atHome ? 'Home' : (state.crumbs.length ? state.crumbs[state.crumbs.length - 1].name : 'File Explorer');
     document.title = name + ' - File Explorer';
     renderHistoryButtons();
     renderSidebarCurrent();
@@ -550,57 +678,125 @@
 
   function renderToolbar() {
     const sel = selectedItems();
+    const atHome = state.atHome;
+    $('btnNew').disabled = atHome;
     $('btnOpen').disabled = sel.length !== 1;
     $('btnRename').disabled = sel.length !== 1;
     $('btnDelete').disabled = sel.length === 0;
+    $('btnCut').disabled = sel.length === 0;
+    $('btnCopy').disabled = sel.length === 0;
+    $('btnPaste').disabled = atHome || !state.clipboard || state.clipboard.paths.length === 0;
     $('btnOpenLabel').textContent = sel.length === 1 && sel[0].isDir ? 'Open folder' : 'Open';
     $('sortKey').value = state.sortKey;
     $('btnSortDir').textContent = state.sortDir === 1
       ? (state.sortKey === 'name' ? 'A→Z' : '↑ Asc')
       : (state.sortKey === 'name' ? 'Z→A' : '↓ Desc');
-    $('btnView').textContent = state.view === 'list' ? '▦' : '☰';
-    $('btnView').title = state.view === 'list' ? 'Switch to icon view' : 'Switch to list view';
+    $('btnViewMenu').title = 'View: ' + VIEW_LABELS[state.view];
+    $('btnStatusDetails').classList.toggle('active', state.view === 'details');
+    $('btnStatusIcons').classList.toggle('active', state.view === 'large');
+  }
+
+  function checkboxHtml(item) {
+    if (!state.settings.checkBoxes) return '';
+    return `<span class="check" role="checkbox" aria-checked="${state.selection.has(item.path)}" aria-label="Select ${esc(item.name)}"></span>`;
+  }
+
+  function metaText(item) {
+    const bits = [item.type || (item.isDir ? 'File folder' : 'File')];
+    if (!item.isDir && item.size != null) bits.push(formatSize(item.size));
+    if (item.mtime) bits.push(formatDate(item.mtime));
+    return bits.join(' · ');
   }
 
   function itemRowHtml(item, index) {
     const sel = state.selection.has(item.path) ? ' selected' : '';
+    const hidden = item.hidden ? ' is-hidden' : '';
+    const cut = isCutPath(item.path) ? ' cut' : '';
     const ico = item.isDir ? icon('folder', 'ico-folder') : icon('file', 'ico-file');
-    if (state.view === 'grid') {
-      const rel = state.searchItems !== null ? `<span class="rel" title="${esc(item.rel)}">${esc(item.rel)}</span>` : '';
-      return `<div class="item${sel}${item.isDir ? ' is-dir' : ''}" data-path="${esc(item.path)}" data-index="${index}" data-dir="${item.isDir}" draggable="true" title="${esc(item.name)}">
-        <span class="icon">${ico}</span>
-        <span class="name">${esc(item.name)}</span>${rel}
+    const shown = esc(displayName(item));
+    const rel = state.searchItems !== null ? `<span class="rel" title="${esc(item.rel)}">${esc(item.rel)}</span>` : '';
+    const cls = `item${sel}${hidden}${cut}${item.isDir ? ' is-dir' : ''}`;
+    const common = `data-path="${esc(item.path)}" data-index="${index}" data-dir="${item.isDir}" draggable="true" title="${esc(item.path)}"`;
+    const chk = checkboxHtml(item);
+    const view = state.view;
+    if (view === 'details') {
+      return `<div class="row ${cls}" ${common}>
+        <div class="c-name">${chk}<span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>
+        <div class="c-date">${esc(formatDate(item.mtime))}</div>
+        <div class="c-type">${esc(item.type || (item.isDir ? 'File folder' : 'File'))}</div>
+        <div class="c-size">${item.isDir || item.size == null ? '' : esc(formatSize(item.size))}</div>
       </div>`;
     }
-    const rel = state.searchItems !== null ? `<span class="rel" title="${esc(item.rel)}">${esc(item.rel)}</span>` : '';
-    return `<div class="row item${sel}${item.isDir ? ' is-dir' : ''}" data-path="${esc(item.path)}" data-index="${index}" data-dir="${item.isDir}" draggable="true">
-      <div class="c-name"><span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${esc(item.name)}</span>${rel}</div>
-      <div class="c-size">${item.isDir || item.size == null ? '' : esc(formatSize(item.size))}</div>
-      <div class="c-date">${esc(formatDate(item.mtime))}</div>
-    </div>`;
+    if (view === 'listview') {
+      return `<div class="row ${cls}" ${common}>${chk}<span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>`;
+    }
+    if (view === 'content') {
+      return `<div class="row ${cls}" ${common}>${chk}<span class="icon">${ico}</span><div class="c-body"><span class="name" title="${esc(item.name)}">${shown}</span><span class="c-meta">${esc(metaText(item))}</span>${rel}</div></div>`;
+    }
+    if (view === 'tiles') {
+      return `<div class="${cls} tile" ${common}>${chk}<span class="icon">${ico}</span><div class="tile-text"><span class="name" title="${esc(item.name)}">${shown}</span><span class="c-meta">${esc(metaText(item))}</span>${rel}</div></div>`;
+    }
+    // small, medium, large and extra large icon views
+    return `<div class="${cls}" ${common}>${chk}<span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>`;
   }
 
   function renderFiles() {
     const area = $('fileArea');
-    area.className = 'file-area ' + (state.view === 'grid' ? 'grid-view' : 'list-view');
+    if (state.atHome) {
+      area.className = 'file-area home-view';
+      area.innerHTML = homeHtml();
+      return;
+    }
+    area.className = 'file-area view-' + state.view;
     const items = visibleItems();
     if (items.length === 0) {
       const msg = state.searchItems !== null
         ? 'No files or folders match "' + esc(state.query) + '".'
-        : 'This folder is empty.';
+        : (state.items.length > 0 && !state.settings.showHidden
+          ? 'This folder has only hidden items. Turn on View → Hidden items to see them.'
+          : 'This folder is empty.');
       area.innerHTML = `<div class="empty-state">${icon('folder')}<div>${msg}</div></div>`;
       return;
     }
-    if (state.view === 'grid') {
-      area.innerHTML = items.map(itemRowHtml).join('');
-    } else {
+    if (state.view === 'details') {
       const arrow = (key) => (state.sortKey === key ? (state.sortDir === 1 ? ' ▲' : ' ▼') : '');
       area.innerHTML = `<div class="row head">`
         + `<div class="c-name c-sort" data-sort="name">Name${arrow('name')}</div>`
-        + `<div class="c-size c-sort" data-sort="size">Size${arrow('size')}</div>`
-        + `<div class="c-date c-sort" data-sort="mtime">Modified${arrow('mtime')}</div></div>`
+        + `<div class="c-date c-sort" data-sort="mtime">Date modified${arrow('mtime')}</div>`
+        + `<div class="c-type c-sort" data-sort="type">Type${arrow('type')}</div>`
+        + `<div class="c-size c-sort" data-sort="size">Size${arrow('size')}</div></div>`
         + items.map(itemRowHtml).join('');
+      return;
     }
+    area.innerHTML = items.map(itemRowHtml).join('');
+  }
+
+  function homeHtml() {
+    const p = state.places;
+    const seen = new Set();
+    const quick = [];
+    for (const pin of state.pins) {
+      const key = normPathKey(pin);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      quick.push({ name: quickLabel(pin), path: pin, icon: 'folder', sub: 'Pinned' });
+    }
+    for (const q of (p ? p.quick : [])) {
+      if (q.name === 'Home') continue;
+      const key = normPathKey(q.path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      quick.push({ name: q.name, path: q.path, icon: PLACE_ICONS[q.name] || 'folder', sub: 'Folder' });
+    }
+    const cards = quick.map((q) => `<button class="home-card" type="button" data-path="${esc(q.path)}" title="${esc(q.path)}">`
+      + `<span class="icon">${icon(q.icon)}</span><span class="label-wrap"><span class="label">${esc(q.name)}</span><span class="sub">${esc(q.sub)}</span></span></button>`).join('');
+    const recent = state.recent.map((r) => `<button class="recent-row" type="button" data-recent-path="${esc(r.path)}" title="${esc(r.path)}">`
+      + `<span class="icon">${icon('file', 'ico-file')}</span><span class="rtext"><span class="name">${esc(r.name)}</span><span class="rpath">${esc(r.path)}</span></span>`
+      + `<span class="rtime">${esc(r.time ? formatDate(r.time) : '')}</span></button>`).join('');
+    return `<div class="home"><h1>Home</h1><div class="home-sub">Your pinned folders, common folders, and recent files.</div>`
+      + `<div class="home-section"><h2>Quick access</h2><div class="home-grid">${cards || '<div class="home-empty">No folders yet.</div>'}</div></div>`
+      + `<div class="home-section"><h2>Recent files</h2>${recent ? `<div class="home-recent">${recent}</div>` : '<div class="home-empty">No recent files yet. Open a file and it will show here. Right-click a folder and choose "Pin to Quick access" to add it above.</div>'}</div>`
+      + '</div>';
   }
 
   function renderSearchInfo() {
@@ -618,6 +814,10 @@
   }
 
   function renderStatus() {
+    if (state.atHome) {
+      setStatus('Home' + (state.recent.length ? ' · ' + state.recent.length + ' recent file(s)' : ''));
+      return;
+    }
     if (!state.cwd) return;
     const n = state.items.length;
     const sel = state.selection.size;
@@ -627,10 +827,115 @@
     setStatus(text);
   }
 
+  // ---------- Side pane (preview and details) ----------
+  let paneRequest = 0;
+  function paneShell(title, body) {
+    return `<div class="pane-head"><span class="pane-title">${esc(title)}</span><button class="pane-close" type="button" title="Close pane" aria-label="Close pane">×</button></div><div class="pane-body">${body}</div>`;
+  }
+  function paneInfoRows(rows) {
+    return '<div class="pane-rows">' + rows.map((r) => `<div class="pane-row"><span class="k">${esc(r[0])}</span><span class="v">${esc(r[1])}</span></div>`).join('') + '</div>';
+  }
+  function renderSidePane() {
+    const pane = $('sidePane');
+    if (!pane) return;
+    if (state.pane === 'none') {
+      pane.hidden = true;
+      pane.innerHTML = '';
+      paneRequest++;
+      return;
+    }
+    pane.hidden = false;
+    const title = state.pane === 'preview' ? 'Preview' : 'Details';
+    if (state.atHome) {
+      pane.innerHTML = paneShell(title, '<div class="pane-empty">Select a file or folder to see its details here.</div>');
+      return;
+    }
+    const sel = selectedItems();
+    const what = state.pane === 'preview' ? 'a preview' : 'its details';
+    if (sel.length === 0) {
+      pane.innerHTML = paneShell(title, '<div class="pane-empty">Select one file or folder to see ' + what + ' here.</div>');
+      return;
+    }
+    if (sel.length > 1) {
+      pane.innerHTML = paneShell(title, '<div class="pane-empty">' + sel.length + ' items selected. Select one item to see ' + what + '.</div>');
+      return;
+    }
+    const item = sel[0];
+    const token = ++paneRequest;
+    pane.innerHTML = paneShell(title, '<div class="pane-empty">Loading…</div>');
+    if (state.pane === 'preview') {
+      callAction('preview', { path: item.path }).then((pv) => {
+        if (token !== paneRequest) return;
+        const cur = selectedItems();
+        if (cur.length !== 1 || !samePath(cur[0].path, item.path) || state.pane !== 'preview') return;
+        let body;
+        if (pv.kind === 'image') {
+          body = `<div class="pane-img-wrap"><img class="pane-img" src="${esc(pv.dataUrl)}" alt="${esc(item.name)}"></div>`
+            + `<div class="pane-meta">${esc(item.type || 'Image')}${pv.size != null ? ' · ' + esc(formatSize(pv.size)) : ''}</div>`;
+        } else if (pv.kind === 'text') {
+          body = `<pre class="pane-text">${esc(pv.text)}</pre>`
+            + `<div class="pane-meta">${pv.truncated ? 'Showing the first part of the file.' : 'End of file.'}${pv.size != null ? ' Size: ' + esc(formatSize(pv.size)) : ''}</div>`;
+        } else {
+          body = `<div class="pane-empty">${esc(pv.message || 'No preview for this file.')}</div>`;
+        }
+        pane.innerHTML = paneShell(title, `<div class="pane-name">${esc(displayName(item))}</div><div class="pane-type">${esc(item.type || (item.isDir ? 'File folder' : 'File'))}</div>` + body);
+      }).catch((err) => {
+        if (token !== paneRequest) return;
+        pane.innerHTML = paneShell(title, '<div class="pane-empty">' + esc(err.message || 'Cannot show the preview.') + '</div>');
+      });
+      return;
+    }
+    callAction('info', { path: item.path }).then((info) => {
+      if (token !== paneRequest) return;
+      const cur = selectedItems();
+      if (cur.length !== 1 || !samePath(cur[0].path, item.path) || state.pane !== 'details') return;
+      const rows = [['Type', info.type]];
+      if (info.drive) rows.push(['Free space', formatSize(info.drive.free) + ' of ' + formatSize(info.drive.total)]);
+      else if (!info.isDir && info.size != null) rows.push(['Size', formatSize(info.size)]);
+      else if (info.isDir && info.itemsCount != null) rows.push(['Contains', info.itemsCount + ' item(s)']);
+      rows.push(['Modified', formatFullDate(info.modified)]);
+      rows.push(['Location', info.parent || info.path]);
+      pane.innerHTML = paneShell(title, `<div class="pane-name">${esc(info.name)}</div><div class="pane-type">${esc(info.type)}</div>` + paneInfoRows(rows));
+    }).catch((err) => {
+      if (token !== paneRequest) return;
+      pane.innerHTML = paneShell(title, '<div class="pane-empty">' + esc(err.message || 'Cannot show details.') + '</div>');
+    });
+  }
+
   // ---------- File actions (each calls one bridge action) ----------
-  async function loadFolder(path, { keepSearch = false } = {}) {
+  function setSearchEnabled(enabled) {
+    const input = $('searchInput');
+    input.disabled = !enabled;
+    input.placeholder = enabled ? 'Search this folder…' : 'Open a folder to search';
+  }
+
+  async function loadLocation(path, { keepSearch = false } = {}) {
+    if (path === HOME) {
+      exitAddressEdit();
+      state.atHome = true;
+      state.cwd = null;
+      state.rel = '.';
+      state.root = state.places ? state.places.root : null;
+      state.parent = null;
+      state.crumbs = [{ name: 'Home', path: HOME }];
+      state.items = [];
+      state.selection.clear();
+      state.lastIndex = -1;
+      state.searchItems = null;
+      state.query = '';
+      state.searchTruncated = false;
+      $('searchInput').value = '';
+      setSearchEnabled(false);
+      state.aiTargetPath = null;
+      state.aiTarget = null;
+      state.aiMessages = [];
+      renderAiMessages();
+      render();
+      return;
+    }
     const data = await callAction('list', { path });
     exitAddressEdit();
+    state.atHome = false;
     state.cwd = data.path;
     state.rel = data.rel;
     state.root = data.root;
@@ -645,56 +950,181 @@
       state.searchTruncated = false;
       $('searchInput').value = '';
     }
+    setSearchEnabled(true);
     render();
   }
 
-  async function navigate(path) {
+  function syncActiveTab() {
+    const tab = state.tabs.find((t) => t.id === state.activeTabId);
+    if (!tab) return;
+    tab.path = state.atHome ? HOME : state.cwd;
+    tab.history = state.history.slice();
+    tab.historyIndex = state.historyIndex;
+  }
+
+  async function navigate(path, { recordHistory = true } = {}) {
     closeSettings();
+    closeMenu();
     try {
-      await loadFolder(path);
+      await loadLocation(path);
     } catch (err) {
       await alertModal('Cannot open folder', err.message);
       return;
     }
-    const cur = state.history[state.historyIndex];
-    if (!samePath(cur, state.cwd)) {
-      state.history = state.history.slice(0, state.historyIndex + 1);
-      state.history.push(state.cwd);
-      state.historyIndex = state.history.length - 1;
+    if (recordHistory) {
+      const cur = state.history[state.historyIndex];
+      const now = state.atHome ? HOME : state.cwd;
+      if (!samePath(cur, now)) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(now);
+        state.historyIndex = state.history.length - 1;
+      }
     }
     renderHistoryButtons();
+    syncActiveTab();
+    renderTabs();
   }
 
   async function goHistory(delta) {
     const idx = state.historyIndex + delta;
     if (idx < 0 || idx >= state.history.length) return;
     try {
-      await loadFolder(state.history[idx]);
+      await loadLocation(state.history[idx]);
       state.historyIndex = idx;
       renderHistoryButtons();
+      syncActiveTab();
+      renderTabs();
     } catch (err) {
       await alertModal('Cannot open folder', err.message);
     }
   }
 
   async function refresh() {
+    if (state.atHome) { render(); return; }
     try {
       if (state.searchItems !== null) {
-        await loadFolder(state.cwd || state.root, { keepSearch: true });
+        await loadLocation(state.cwd || state.root, { keepSearch: true });
         await runSearch(state.query);
       } else {
-        await loadFolder(state.cwd || state.root);
+        await loadLocation(state.cwd || state.root);
       }
     } catch (err) {
       await alertModal('Cannot refresh', err.message);
     }
   }
 
+  // ---------- Tabs ----------
+  async function newTab(path = HOME) {
+    syncActiveTab();
+    const tab = { id: state.nextTabId++, path: null, history: [], historyIndex: -1 };
+    state.tabs.push(tab);
+    state.activeTabId = tab.id;
+    state.history = [];
+    state.historyIndex = -1;
+    closeSettings();
+    closeMenu();
+    await navigate(path);
+    renderTabs();
+  }
+
+  async function switchTab(id) {
+    if (id === state.activeTabId) return;
+    const target = state.tabs.find((t) => t.id === id);
+    if (!target) return;
+    syncActiveTab();
+    state.activeTabId = id;
+    closeSettings();
+    closeMenu();
+    state.history = Array.isArray(target.history) ? target.history.slice() : [];
+    state.historyIndex = target.historyIndex;
+    try {
+      await loadLocation(target.path || HOME);
+    } catch (err) {
+      await alertModal('Cannot open folder', err.message);
+    }
+    renderHistoryButtons();
+    syncActiveTab();
+    renderTabs();
+  }
+
+  function cycleTab(delta) {
+    if (state.tabs.length < 2) return;
+    const i = state.tabs.findIndex((t) => t.id === state.activeTabId);
+    const next = (i + delta + state.tabs.length) % state.tabs.length;
+    switchTab(state.tabs[next].id);
+  }
+
+  function switchTabByIndex(index) {
+    if (index < 0 || index >= state.tabs.length) return;
+    switchTab(state.tabs[index].id);
+  }
+
+  function tabFolderPath(tabId) {
+    const tab = state.tabs.find((t) => t.id === tabId);
+    if (!tab) return null;
+    if (tab.id === state.activeTabId) return state.atHome ? null : state.cwd;
+    return tab.path && tab.path !== HOME ? tab.path : null;
+  }
+
+  async function closeTab(id) {
+    const idx = state.tabs.findIndex((t) => t.id === id);
+    if (idx < 0) return;
+    if (state.tabs.length === 1) {
+      const tab = { id: state.nextTabId++, path: null, history: [], historyIndex: -1 };
+      state.tabs = [tab];
+      state.activeTabId = tab.id;
+      state.history = [];
+      state.historyIndex = -1;
+      closeSettings();
+      closeMenu();
+      await navigate(HOME);
+      renderTabs();
+      return;
+    }
+    const wasActive = state.activeTabId === id;
+    state.tabs.splice(idx, 1);
+    if (wasActive) {
+      const next = state.tabs[Math.min(idx, state.tabs.length - 1)];
+      state.activeTabId = next.id;
+      state.history = next.history.slice();
+      state.historyIndex = next.historyIndex;
+      try {
+        await loadLocation(next.path || HOME);
+      } catch (err) {
+        await alertModal('Cannot open folder', err.message);
+      }
+      renderHistoryButtons();
+      syncActiveTab();
+    }
+    renderTabs();
+  }
+
   async function openItem(item) {
     if (item.isDir) { await navigate(item.path); return; }
     try {
       await callAction('open', { path: item.path });
+      addRecent(item);
       setStatus('Opened "' + item.name + '" with the default app.');
+    } catch (err) {
+      await alertModal('Cannot open file', err.message);
+    }
+  }
+
+  function addRecent(item) {
+    if (!item || !item.path || item.isDir) return;
+    const entry = { path: item.path, name: item.name, isDir: false, time: Date.now() };
+    state.recent = [entry, ...state.recent.filter((r) => !samePath(r.path, item.path))].slice(0, 12);
+    saveSettings();
+    if (state.atHome) renderFiles();
+  }
+
+  async function openRecent(path) {
+    const entry = state.recent.find((r) => samePath(r.path, path));
+    if (!entry) return;
+    try {
+      await callAction('open', { path: entry.path });
+      addRecent({ path: entry.path, name: entry.name, isDir: false });
+      setStatus('Opened "' + entry.name + '" with the default app.');
     } catch (err) {
       await alertModal('Cannot open file', err.message);
     }
@@ -706,7 +1136,15 @@
     await openItem(sel[0]);
   }
 
+  function selectPath(path) {
+    if (!state.items.some((i) => i.path === path)) return;
+    state.selection = new Set([path]);
+    state.lastIndex = visibleItems().findIndex((i) => i.path === path);
+    updateSelectionUi();
+  }
+
   async function newFolder() {
+    if (!state.cwd) return;
     const name = await promptModal({ title: 'New folder', label: 'Folder name', value: '', confirmText: 'Create' });
     if (!name) return;
     try {
@@ -715,6 +1153,18 @@
       setStatus('Created folder "' + name + '".');
     } catch (err) {
       await alertModal('Cannot create folder', err.message);
+    }
+  }
+
+  async function newTextFile() {
+    if (!state.cwd) return;
+    try {
+      const res = await callAction('newTextFile', { path: state.cwd });
+      await refresh();
+      selectPath(res.path);
+      setStatus('Created "' + res.name + '".');
+    } catch (err) {
+      await alertModal('Cannot create text document', err.message);
     }
   }
 
@@ -759,6 +1209,342 @@
     }
   }
 
+  // ---------- Clipboard (copy, cut, paste, copy as path) ----------
+  function copySelection() {
+    const sel = selectedItems();
+    if (!sel.length) return;
+    state.clipboard = { mode: 'copy', paths: sel.map((i) => i.path) };
+    syncSelectionClasses();
+    renderToolbar();
+    setStatus(sel.length + ' item(s) copied. Open a folder and press Ctrl+V to paste.');
+  }
+
+  function cutSelection() {
+    const sel = selectedItems();
+    if (!sel.length) return;
+    state.clipboard = { mode: 'cut', paths: sel.map((i) => i.path) };
+    syncSelectionClasses();
+    renderToolbar();
+    setStatus(sel.length + ' item(s) cut. Open a folder and press Ctrl+V to paste.');
+  }
+
+  async function pasteClipboard() {
+    if (!state.clipboard || !state.cwd) return;
+    const { mode, paths } = state.clipboard;
+    try {
+      const res = await callAction('transfer', { sources: paths, targetDir: state.cwd, mode: mode === 'cut' ? 'move' : 'copy' });
+      const count = res.results.length;
+      if (mode === 'cut') state.clipboard = null;
+      await refresh();
+      setStatus((mode === 'cut' ? 'Moved ' : 'Copied ') + count + ' item(s) here.');
+    } catch (err) {
+      await alertModal('Cannot paste', err.message);
+    }
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch { /* Try the older method below. */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function copySelectedPaths() {
+    const sel = selectedItems();
+    if (!sel.length) return;
+    const text = sel.map((i) => i.path).join('\r\n');
+    const ok = await copyText(text);
+    if (ok) setStatus('Copied path' + (sel.length > 1 ? 's' : '') + ' to the clipboard.');
+    else setStatus('Could not copy the path to the clipboard.', true);
+  }
+
+  // ---------- ZIP ----------
+  async function compressSelected() {
+    const sel = selectedItems();
+    if (!sel.length || !state.cwd) return;
+    setStatus('Compressing…');
+    try {
+      const res = await callAction('zip', { paths: sel.map((i) => i.path), targetDir: state.cwd });
+      await refresh();
+      selectPath(res.path);
+      setStatus('Created "' + res.name + '".');
+    } catch (err) {
+      await alertModal('Cannot compress items', err.message);
+    }
+  }
+
+  async function extractZip(item) {
+    if (!item) return;
+    setStatus('Extracting…');
+    try {
+      const res = await callAction('extract', { path: item.path });
+      await refresh();
+      selectPath(res.path);
+      setStatus('Extracted ' + res.files + ' file(s) to "' + res.name + '".');
+    } catch (err) {
+      await alertModal('Cannot extract ZIP file', err.message);
+    }
+  }
+
+  // ---------- Quick access pins ----------
+  function isPinned(p) {
+    return state.pins.some((x) => samePath(x, p));
+  }
+
+  function togglePin(p) {
+    const label = quickLabel(p);
+    if (isPinned(p)) {
+      state.pins = state.pins.filter((x) => !samePath(x, p));
+      setStatus('Removed "' + label + '" from Quick access.');
+    } else {
+      state.pins = state.pins.concat([p]).slice(0, 40);
+      setStatus('Pinned "' + label + '" to Quick access.');
+    }
+    saveSettings();
+    renderSidebar();
+    if (state.atHome) renderFiles();
+  }
+
+  // ---------- Properties ----------
+  async function showProperties(item) {
+    if (!item) return;
+    try {
+      const info = await callAction('info', { path: item.path });
+      const rows = [];
+      rows.push(['Name', info.name]);
+      rows.push(['Type', info.type]);
+      rows.push(['Location', info.parent || info.path]);
+      if (info.drive) {
+        rows.push(['Total size', formatSize(info.drive.total)]);
+        rows.push(['Free space', formatSize(info.drive.free)]);
+      } else if (!info.isDir) {
+        rows.push(['Size', formatSize(info.size) + ' (' + Number(info.size).toLocaleString() + ' bytes)']);
+      } else if (info.itemsCount != null) {
+        rows.push(['Contains', info.itemsCount + ' item(s)']);
+      }
+      rows.push(['Modified', formatFullDate(info.modified)]);
+      rows.push(['Created', formatFullDate(info.created)]);
+      rows.push(['Accessed', formatFullDate(info.accessed)]);
+      if (!info.isDrive) {
+        rows.push(['Hidden', info.hidden ? 'Yes' : 'No']);
+        rows.push(['Read-only', info.readOnly ? 'Yes' : 'No']);
+      }
+      rows.push(['Full path', info.path]);
+      const table = rows.map((r) => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
+      $('modalRoot').innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true">
+        <h2>Properties: ${esc(info.name)}</h2>
+        <table class="props-table">${table}</table>
+        <div class="modal-actions"><button class="btn primary" id="modalOk">OK</button></div>
+      </div></div>`;
+      const ok = $('modalOk');
+      ok.focus();
+      const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') done(); };
+      const done = () => { document.removeEventListener('keydown', onKey); closeModal(); };
+      ok.onclick = done;
+      $('modalRoot').querySelector('.modal-backdrop').onclick = (e) => { if (e.target.classList.contains('modal-backdrop')) done(); };
+      document.addEventListener('keydown', onKey);
+    } catch (err) {
+      await alertModal('Cannot show properties', err.message);
+    }
+  }
+
+  // ---------- View and pane controls ----------
+  function setView(view) {
+    state.view = validView(view);
+    saveSettings();
+    render();
+  }
+
+  function togglePane(kind) {
+    const next = state.pane === kind ? 'none' : kind;
+    state.pane = next;
+    saveSettings();
+    renderSidePane();
+    setStatus(next === 'preview' ? 'Preview pane on (Alt+P to close).' : next === 'details' ? 'Details pane on (Alt+Shift+P to close).' : 'Side pane closed.');
+  }
+
+  function setNavPane(on) {
+    state.navPane = !!on;
+    $('sidebar').hidden = !state.navPane;
+    saveSettings();
+  }
+
+  function setSettingFlag(key, value) {
+    state.settings[key] = value;
+    saveSettings();
+    render();
+  }
+
+  // ---------- Popup menus (right-click, New, View) ----------
+  function closeMenu() {
+    const pop = $('menuPop');
+    if (!pop) return;
+    pop.hidden = true;
+    pop.innerHTML = '';
+    const bn = $('btnNew');
+    if (bn) bn.setAttribute('aria-expanded', 'false');
+    const bv = $('btnViewMenu');
+    if (bv) bv.setAttribute('aria-expanded', 'false');
+  }
+
+  function moveMenuFocus(key) {
+    const pop = $('menuPop');
+    const items = [...pop.querySelectorAll('.menu-item:not([disabled])')];
+    if (!items.length) return;
+    let i = items.indexOf(document.activeElement);
+    if (key === 'ArrowDown') i = i < 0 ? 0 : (i + 1) % items.length;
+    else if (key === 'ArrowUp') i = i <= 0 ? items.length - 1 : i - 1;
+    else if (key === 'Home') i = 0;
+    else i = items.length - 1;
+    items[i].focus();
+  }
+
+  function openMenu(items, x, y) {
+    const pop = $('menuPop');
+    pop.innerHTML = items.map((it, i) => {
+      if (it.separator) return '<div class="menu-sep"></div>';
+      return `<button class="menu-item${it.danger ? ' danger' : ''}${it.checked ? ' checked' : ''}" type="button" role="menuitem" data-mi="${i}"${it.disabled ? ' disabled' : ''}>`
+        + `<span class="mi-check">${it.checked ? '✓' : ''}</span><span class="mi-label">${esc(it.label)}</span>${it.hint ? `<span class="mi-hint">${esc(it.hint)}</span>` : ''}</button>`;
+    }).join('');
+    pop.hidden = false;
+    const rect = pop.getBoundingClientRect();
+    const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+    let top = y;
+    if (top + rect.height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - rect.height - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    pop.querySelectorAll('.menu-item').forEach((btn) => {
+      btn.onclick = () => {
+        const it = items[Number(btn.dataset.mi)];
+        if (!it || it.disabled) return;
+        closeMenu();
+        if (it.onClick) it.onClick();
+      };
+    });
+    const first = pop.querySelector('.menu-item:not([disabled])');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  function openNewMenu() {
+    const items = [
+      { label: 'Folder', hint: 'Ctrl+Shift+N', disabled: state.atHome, onClick: newFolder },
+      { label: 'Text document', disabled: state.atHome, onClick: newTextFile },
+    ];
+    const r = $('btnNew').getBoundingClientRect();
+    $('btnNew').setAttribute('aria-expanded', 'true');
+    openMenu(items, r.left, r.bottom + 4);
+  }
+
+  function openViewMenu() {
+    const toggleFlag = (key) => () => setSettingFlag(key, !state.settings[key]);
+    const items = VIEW_KEYS.map((k) => ({ label: VIEW_LABELS[k], checked: state.view === k, onClick: () => setView(k) }));
+    items.push({ separator: true });
+    items.push({ label: 'Navigation pane', checked: state.navPane, onClick: () => setNavPane(!state.navPane) });
+    items.push({ label: 'Preview pane', hint: 'Alt+P', checked: state.pane === 'preview', onClick: () => togglePane('preview') });
+    items.push({ label: 'Details pane', hint: 'Alt+Shift+P', checked: state.pane === 'details', onClick: () => togglePane('details') });
+    items.push({ separator: true });
+    items.push({ label: 'File name extensions', checked: state.settings.showExtensions, onClick: toggleFlag('showExtensions') });
+    items.push({ label: 'Hidden items', checked: state.settings.showHidden, onClick: toggleFlag('showHidden') });
+    items.push({ label: 'Item check boxes', checked: state.settings.checkBoxes, onClick: toggleFlag('checkBoxes') });
+    items.push({ separator: true });
+    items.push({ label: 'Compact view', checked: state.settings.density === 'compact', onClick: () => setSetting('density', state.settings.density === 'compact' ? 'comfortable' : 'compact') });
+    const r = $('btnViewMenu').getBoundingClientRect();
+    $('btnViewMenu').setAttribute('aria-expanded', 'true');
+    openMenu(items, r.left, r.bottom + 4);
+  }
+
+  function openSelectionMenu(x, y) {
+    const sel = selectedItems();
+    const one = sel.length === 1 ? sel[0] : null;
+    const items = [];
+    if (one) items.push({ label: 'Open', hint: 'Enter', onClick: () => openItem(one) });
+    if (one && one.isDir) items.push({ label: 'Open in new tab', onClick: () => newTab(one.path) });
+    if (sel.length) {
+      items.push({ separator: true });
+      items.push({ label: 'Copy', hint: 'Ctrl+C', onClick: copySelection });
+      items.push({ label: 'Cut', hint: 'Ctrl+X', onClick: cutSelection });
+      items.push({ label: 'Copy as path', onClick: copySelectedPaths });
+    }
+    if (one) {
+      items.push({ separator: true });
+      items.push({ label: 'Rename', hint: 'F2', onClick: renameSelected });
+    }
+    if (sel.length) {
+      items.push({ label: 'Delete', hint: 'Delete', danger: true, onClick: deleteSelected });
+      items.push({ separator: true });
+      items.push({ label: 'Compress to ZIP file', onClick: compressSelected });
+      if (one && !one.isDir && /\.zip$/i.test(one.name)) items.push({ label: 'Extract all…', onClick: () => extractZip(one) });
+    }
+    if (one && one.isDir) {
+      items.push({ separator: true });
+      items.push({ label: isPinned(one.path) ? 'Unpin from Quick access' : 'Pin to Quick access', onClick: () => togglePin(one.path) });
+    }
+    if (one) {
+      items.push({ separator: true });
+      items.push({ label: 'Properties', hint: 'Alt+Enter', onClick: () => showProperties(one) });
+    }
+    if (items.length) openMenu(items, x, y);
+  }
+
+  function openEmptyMenu(x, y) {
+    const items = [
+      { label: 'New folder', hint: 'Ctrl+Shift+N', disabled: state.atHome, onClick: newFolder },
+      { label: 'New text document', disabled: state.atHome, onClick: newTextFile },
+      { separator: true },
+      { label: 'Paste', hint: 'Ctrl+V', disabled: state.atHome || !state.clipboard, onClick: pasteClipboard },
+      { separator: true },
+      { label: 'Refresh', hint: 'F5', onClick: refresh },
+    ];
+    if (state.cwd && !state.atHome) {
+      items.push({ separator: true });
+      items.push({ label: 'Copy folder path', onClick: async () => {
+        const ok = await copyText(state.cwd);
+        if (ok) setStatus('Copied folder path to the clipboard.');
+        else setStatus('Could not copy the path to the clipboard.', true);
+      } });
+      items.push({ label: 'Properties', onClick: () => showProperties({ path: state.cwd }) });
+    }
+    openMenu(items, x, y);
+  }
+
+  function openSidebarMenu(x, y, el) {
+    const items = [];
+    if (el.dataset.home === '1') {
+      items.push({ label: 'Open Home', onClick: () => navigate(HOME) });
+      items.push({ label: 'Open in new tab', onClick: () => newTab(HOME) });
+    } else {
+      const p = el.dataset.path;
+      items.push({ label: 'Open', onClick: () => navigate(p) });
+      items.push({ label: 'Open in new tab', onClick: () => newTab(p) });
+      if (isPinned(p)) items.push({ label: 'Remove from Quick access', onClick: () => togglePin(p) });
+      else items.push({ label: 'Pin to Quick access', onClick: () => togglePin(p) });
+      items.push({ separator: true });
+      items.push({ label: 'Copy path', onClick: async () => {
+        const ok = await copyText(p);
+        if (ok) setStatus('Copied path to the clipboard.');
+        else setStatus('Could not copy the path to the clipboard.', true);
+      } });
+    }
+    openMenu(items, x, y);
+  }
+
   // ---------- Search ----------
   function clearSearch() {
     searchToken++;
@@ -787,6 +1573,7 @@
   }
 
   function onSearchInput() {
+    if (state.atHome) return;
     clearTimeout(searchTimer);
     const q = $('searchInput').value.trim();
     if (!q) {
@@ -1064,32 +1851,109 @@
 
     $('sidebar').addEventListener('click', (e) => {
       const item = e.target.closest('.sidebar-item');
-      if (item && item.dataset.path) navigate(item.dataset.path);
+      if (!item) return;
+      if (item.dataset.home === '1') navigate(HOME);
+      else if (item.dataset.path) navigate(item.dataset.path);
+    });
+    $('sidebar').addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      const item = e.target.closest('.sidebar-item');
+      if (!item) return;
+      e.preventDefault();
+      if (item.dataset.home === '1') newTab(HOME);
+      else if (item.dataset.path) newTab(item.dataset.path);
+    });
+    $('sidebar').addEventListener('contextmenu', (e) => {
+      const item = e.target.closest('.sidebar-item');
+      if (!item) return;
+      e.preventDefault();
+      openSidebarMenu(e.clientX, e.clientY, item);
     });
 
+    $('tabStrip').addEventListener('click', (e) => {
+      const closeBtn = e.target.closest('[data-close-tab]');
+      if (closeBtn) { e.stopPropagation(); closeTab(Number(closeBtn.dataset.closeTab)); return; }
+      if (e.target.closest('#btnNewTab')) { newTab(); return; }
+      const tabEl = e.target.closest('.tab');
+      if (tabEl) switchTab(Number(tabEl.dataset.tab));
+    });
+    $('tabStrip').addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      const tabEl = e.target.closest('.tab');
+      if (tabEl) { e.preventDefault(); closeTab(Number(tabEl.dataset.tab)); }
+    });
+    $('tabStrip').addEventListener('dragover', (e) => {
+      if (!dragPaths.length) return;
+      const tabEl = e.target.closest('.tab');
+      if (!tabEl) return;
+      if (!tabFolderPath(Number(tabEl.dataset.tab))) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = (e.ctrlKey || e.metaKey || e.altKey) ? 'copy' : 'move';
+      document.querySelectorAll('.tab.drop-target').forEach((x) => x.classList.remove('drop-target'));
+      tabEl.classList.add('drop-target');
+    });
+    $('tabStrip').addEventListener('dragleave', () => {
+      document.querySelectorAll('.tab.drop-target').forEach((x) => x.classList.remove('drop-target'));
+    });
+    $('tabStrip').addEventListener('drop', (e) => {
+      if (!dragPaths.length) return;
+      const tabEl = e.target.closest('.tab');
+      if (!tabEl) return;
+      const target = tabFolderPath(Number(tabEl.dataset.tab));
+      if (!target) return;
+      doTransfer(target, e);
+    });
+
+    $('btnNew').onclick = (e) => {
+      e.stopPropagation();
+      if ($('menuPop').hidden) openNewMenu();
+      else closeMenu();
+    };
+    $('btnViewMenu').onclick = (e) => {
+      e.stopPropagation();
+      if ($('menuPop').hidden) openViewMenu();
+      else closeMenu();
+    };
     $('btnOpen').onclick = openSelected;
-    $('btnNewFolder').onclick = newFolder;
+    $('btnCut').onclick = cutSelection;
+    $('btnCopy').onclick = copySelection;
+    $('btnPaste').onclick = pasteClipboard;
     $('btnRename').onclick = renameSelected;
     $('btnDelete').onclick = deleteSelected;
     $('btnRefresh').onclick = refresh;
+    $('btnStatusDetails').onclick = () => setView('details');
+    $('btnStatusIcons').onclick = () => setView('large');
+
+    $('sidePane').addEventListener('click', (e) => {
+      if (e.target.closest('.pane-close')) {
+        state.pane = 'none';
+        saveSettings();
+        renderSidePane();
+        setStatus('Side pane closed.');
+      }
+    });
 
     $('breadcrumbs').addEventListener('click', (e) => {
       const crumb = e.target.closest('.crumb');
       if (crumb) navigate(crumb.dataset.path);
+    });
+    $('breadcrumbs').addEventListener('auxclick', (e) => {
+      if (e.button !== 1) return;
+      const crumb = e.target.closest('.crumb');
+      if (!crumb) return;
+      e.preventDefault();
+      newTab(crumb.dataset.path);
     });
 
     $('searchInput').addEventListener('input', onSearchInput);
 
     $('sortKey').addEventListener('change', () => {
       state.sortKey = $('sortKey').value;
+      saveSettings();
       render();
     });
     $('btnSortDir').onclick = () => {
       state.sortDir = state.sortDir === 1 ? -1 : 1;
-      render();
-    };
-    $('btnView').onclick = () => {
-      state.view = state.view === 'list' ? 'grid' : 'list';
       saveSettings();
       render();
     };
@@ -1132,21 +1996,51 @@
       state.settings = { ...DEFAULT_SETTINGS };
       saveSettings();
       applySettings();
+      render();
     };
     document.addEventListener('click', (e) => {
       if ($('settingsPop').hidden) return;
       if (e.target.closest('#settingsPop') || e.target.closest('#btnSettings')) return;
       closeSettings();
     });
+    document.addEventListener('click', (e) => {
+      if ($('menuPop').hidden) return;
+      if (e.target.closest('#menuPop') || e.target.closest('#btnNew') || e.target.closest('#btnViewMenu')) return;
+      closeMenu();
+    });
+    window.addEventListener('blur', () => closeMenu());
+    window.addEventListener('resize', () => closeMenu());
 
     // File area clicks
     $('fileArea').addEventListener('click', (e) => {
+      if (state.atHome) {
+        const card = e.target.closest('.home-card');
+        if (card && card.dataset.path) { navigate(card.dataset.path); return; }
+        const rec = e.target.closest('.recent-row');
+        if (rec && rec.dataset.recentPath) { openRecent(rec.dataset.recentPath); return; }
+        return;
+      }
       const sortCell = e.target.closest('.c-sort');
       if (sortCell) {
         const key = sortCell.dataset.sort;
         if (state.sortKey === key) state.sortDir = -state.sortDir;
         else { state.sortKey = key; state.sortDir = 1; }
+        saveSettings();
         render();
+        return;
+      }
+      const checkEl = e.target.closest('.check');
+      if (checkEl) {
+        const chkRow = e.target.closest('.item');
+        if (!chkRow) return;
+        const chkItems = visibleItems();
+        const chkIndex = Number(chkRow.dataset.index);
+        const chkItem = chkItems[chkIndex];
+        if (!chkItem) return;
+        if (state.selection.has(chkItem.path)) state.selection.delete(chkItem.path);
+        else state.selection.add(chkItem.path);
+        state.lastIndex = chkIndex;
+        updateSelectionUi();
         return;
       }
       const row = e.target.closest('.item');
@@ -1180,6 +2074,7 @@
     });
 
     $('fileArea').addEventListener('dblclick', (e) => {
+      if (state.atHome) return;
       if (state.settings.clickOpen !== 'double') return;
       const row = e.target.closest('.item');
       if (!row) return;
@@ -1190,18 +2085,78 @@
       else openItem(item);
     });
 
+    $('fileArea').addEventListener('auxclick', (e) => {
+      if (e.button !== 1 || state.atHome) return;
+      const row = e.target.closest('.item');
+      if (!row || row.dataset.dir !== 'true') return;
+      e.preventDefault();
+      const item = visibleItems()[Number(row.dataset.index)];
+      if (item) newTab(item.path);
+    });
+
+    $('fileArea').addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      closeMenu();
+      if (state.atHome) { openEmptyMenu(e.clientX, e.clientY); return; }
+      const row = e.target.closest('.item');
+      if (!row) { openEmptyMenu(e.clientX, e.clientY); return; }
+      const item = visibleItems()[Number(row.dataset.index)];
+      if (!item) return;
+      if (!state.selection.has(item.path)) {
+        state.selection = new Set([item.path]);
+        state.lastIndex = Number(row.dataset.index);
+        updateSelectionUi();
+      }
+      openSelectionMenu(e.clientX, e.clientY);
+    });
+
     // Keyboard shortcuts (like the built-in File Explorer)
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if ($('modalRoot').innerHTML) return;
-      if (e.key === 'Escape' && !$('settingsPop').hidden) { closeSettings(); return; }
-      if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goHistory(-1); return; }
-      if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); goHistory(1); return; }
-      if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); if (state.parent) navigate(state.parent); return; }
-      if ((e.altKey && (e.key === 'd' || e.key === 'D')) || (e.ctrlKey && (e.key === 'l' || e.key === 'L'))) { e.preventDefault(); enterAddressEdit(); return; }
-      if (e.key === 'F5') { e.preventDefault(); refresh(); return; }
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (!$('menuPop').hidden) {
+        if (e.key === 'Escape') { e.preventDefault(); closeMenu(); return; }
+        if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) { e.preventDefault(); moveMenuFocus(e.key); return; }
+        if (e.target && e.target.closest && e.target.closest('#menuPop')) {
+          if (e.key === 'Enter' || e.key === ' ') return;
+          if (e.key === 'Tab') { closeMenu(); return; }
+          closeMenu();
+        }
+      }
+      if (e.key === 'Escape') {
+        if (!$('settingsPop').hidden) { closeSettings(); return; }
+        return;
+      }
+      if (ctrl && !e.shiftKey && e.code === 'KeyT') { e.preventDefault(); newTab(); return; }
+      if (ctrl && !e.shiftKey && e.code === 'KeyW') { e.preventDefault(); closeTab(state.activeTabId); return; }
+      if (ctrl && e.code === 'Tab') { e.preventDefault(); cycleTab(e.shiftKey ? -1 : 1); return; }
+      if (ctrl && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+        e.preventDefault();
+        switchTabByIndex(Number(e.code.slice(5)) - 1);
+        return;
+      }
+      if (ctrl && e.shiftKey && /^Digit[1-8]$/.test(e.code)) {
+        e.preventDefault();
+        setView(VIEW_KEYS[Number(e.code.slice(5)) - 1]);
+        return;
+      }
+      if (ctrl && e.shiftKey && e.code === 'KeyN') { e.preventDefault(); newFolder(); return; }
+      if (ctrl && !e.shiftKey && e.code === 'KeyC') {
+        if (state.selection.size) { e.preventDefault(); copySelection(); }
+        return;
+      }
+      if (ctrl && !e.shiftKey && e.code === 'KeyX') {
+        if (state.selection.size) { e.preventDefault(); cutSelection(); }
+        return;
+      }
+      if (ctrl && !e.shiftKey && e.code === 'KeyV') {
+        if (state.clipboard && state.cwd) { e.preventDefault(); pasteClipboard(); }
+        return;
+      }
+      if (ctrl && !e.shiftKey && e.code === 'KeyA') {
+        if (state.atHome) return;
         e.preventDefault();
         const items = visibleItems();
         state.selection = new Set(items.map((i) => i.path));
@@ -1209,10 +2164,64 @@
         updateSelectionUi();
         return;
       }
-      if (e.key === 'F2' && state.selection.size === 1) { e.preventDefault(); renameSelected(); }
-      if (e.key === 'Delete' && state.selection.size > 0) { e.preventDefault(); deleteSelected(); }
-      if (e.key === 'Enter' && state.selection.size === 1) { e.preventDefault(); openSelected(); }
-      if (e.key === 'Backspace') { e.preventDefault(); goHistory(-1); }
+      if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goHistory(-1); return; }
+      if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); goHistory(1); return; }
+      if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); if (state.parent) navigate(state.parent); return; }
+      if (e.altKey && e.key === 'Enter') {
+        e.preventDefault();
+        const selP = selectedItems();
+        if (selP.length === 1) showProperties(selP[0]);
+        return;
+      }
+      if (e.altKey && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); togglePane(e.shiftKey ? 'details' : 'preview'); return; }
+      if ((e.altKey && (e.key === 'd' || e.key === 'D')) || (ctrl && !e.shiftKey && e.code === 'KeyL') || e.key === 'F4') {
+        e.preventDefault(); enterAddressEdit(); return;
+      }
+      if ((ctrl && !e.shiftKey && e.code === 'KeyE') || (ctrl && !e.shiftKey && e.code === 'KeyF') || e.key === 'F3') {
+        e.preventDefault();
+        if (!$('searchInput').disabled) { $('searchInput').focus(); $('searchInput').select(); }
+        return;
+      }
+      if (e.key === 'F5') { e.preventDefault(); refresh(); return; }
+      if (e.key === 'F2' && state.selection.size === 1) { e.preventDefault(); renameSelected(); return; }
+      if (e.key === 'Delete' && state.selection.size > 0) { e.preventDefault(); deleteSelected(); return; }
+      if (e.key === 'Enter' && state.selection.size === 1) { e.preventDefault(); openSelected(); return; }
+      if (e.key === 'Backspace') { e.preventDefault(); goHistory(-1); return; }
+      if (e.shiftKey && e.key === 'F10') {
+        e.preventDefault();
+        const selK = selectedItems();
+        const anchor = selK.length === 1 ? document.querySelector('.item.selected') : null;
+        if (anchor) {
+          const r = anchor.getBoundingClientRect();
+          openSelectionMenu(r.left + 8, r.bottom + 4);
+        } else {
+          const r = $('fileArea').getBoundingClientRect();
+          openEmptyMenu(r.left + 24, r.top + 24);
+        }
+        return;
+      }
+      if (state.atHome) return;
+      if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const items = visibleItems();
+        if (!items.length) return;
+        e.preventDefault();
+        let idx = -1;
+        if (state.selection.size === 1) {
+          const p0 = [...state.selection][0];
+          idx = items.findIndex((i) => i.path === p0);
+        }
+        let next;
+        if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = items.length - 1;
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = idx < 0 ? 0 : Math.min(items.length - 1, idx + 1);
+        else next = idx < 0 ? items.length - 1 : Math.max(0, idx - 1);
+        state.selection = new Set([items[next].path]);
+        state.lastIndex = next;
+        updateSelectionUi();
+        const row = $('fileArea').querySelector('.item[data-index="' + next + '"]');
+        if (row) row.scrollIntoView({ block: 'nearest' });
+        return;
+      }
     });
 
     // Drag and drop: item rows are drag sources, folders / breadcrumbs / sidebar / Up are drop targets
@@ -1270,6 +2279,17 @@
       if (!area.contains(e.relatedTarget)) clearDropHints();
     });
 
+    // Ctrl + mouse wheel changes the icon size in the icon views.
+    area.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey || state.atHome) return;
+      const sizes = ['small', 'medium', 'large', 'xlarge'];
+      const i = sizes.indexOf(state.view);
+      if (i < 0) return;
+      e.preventDefault();
+      const next = Math.min(sizes.length - 1, Math.max(0, i + (e.deltaY < 0 ? 1 : -1)));
+      if (next !== i) setView(sizes[next]);
+    }, { passive: false });
+
     // AI panel
     $('aiToggle').addEventListener('change', () => {
       state.aiEnabled = $('aiToggle').checked;
@@ -1322,11 +2342,18 @@
     } catch {
       // Browser mode or another OS: the option stays hidden.
     }
+    // Start with one tab. The Home page is the first page, like Windows File Explorer.
+    state.tabs = [{ id: state.nextTabId++, path: null, history: [], historyIndex: -1 }];
+    state.activeTabId = state.tabs[0].id;
+    $('sidebar').hidden = !state.navPane;
+    renderTabs();
     // A folder path in the URL comes from Windows opening a folder with this app.
     const launchPath = new URLSearchParams(location.search).get('path');
     if (launchPath) {
       await navigate(launchPath);
-      if (!state.cwd) await navigate(health && health.root ? health.root : undefined);
+      if (!state.cwd && !state.atHome) await navigate(health && health.root ? health.root : undefined);
+    } else if (state.places && !state.places.restricted) {
+      await navigate(HOME);
     } else {
       await navigate(health && health.root ? health.root : undefined);
     }

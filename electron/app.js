@@ -35,7 +35,8 @@ function buildMenu() {
     {
       label: 'File',
       submenu: [
-        { role: 'close', label: 'Close Window' },
+        // Do not register Ctrl+W here: the page uses it to close a tab.
+        { role: 'close', label: 'Close Window', registerAccelerator: false },
         { type: 'separator' },
         { role: 'quit', label: 'Exit' },
       ],
@@ -43,13 +44,15 @@ function buildMenu() {
     {
       label: 'Edit',
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        // These menu items still work with a click, but their keys go to the page,
+        // so Ctrl+C/X/V/Z/A act on files inside the File Explorer page.
+        { role: 'undo', registerAccelerator: false },
+        { role: 'redo', registerAccelerator: false },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
+        { role: 'cut', registerAccelerator: false },
+        { role: 'copy', registerAccelerator: false },
+        { role: 'paste', registerAccelerator: false },
+        { role: 'selectAll', registerAccelerator: false },
       ],
     },
     {
@@ -69,7 +72,7 @@ function buildMenu() {
       label: 'Window',
       submenu: [
         { role: 'minimize' },
-        { role: 'close', label: 'Close' },
+        { role: 'close', label: 'Close', registerAccelerator: false },
       ],
     },
   ];
