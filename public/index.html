@@ -26,9 +26,9 @@ try {
     <div id="tabStrip" class="tab-strip" role="tablist" aria-label="Open tabs"></div>
     <div class="nav-row">
       <div class="nav-buttons">
-        <button id="btnBack" class="btn icon-only" title="Back (Alt+Left)" disabled data-ico="back"></button>
-        <button id="btnForward" class="btn icon-only" title="Forward (Alt+Right)" disabled data-ico="forward"></button>
-        <button id="btnUp" class="btn icon-only" title="Go up one level (Alt+Up)" data-drop-path="" data-ico="up"></button>
+        <button id="btnBack" class="btn icon-only" title="Back (Alt+Left)" aria-label="Back" disabled data-ico="back"></button>
+        <button id="btnForward" class="btn icon-only" title="Forward (Alt+Right)" aria-label="Forward" disabled data-ico="forward"></button>
+        <button id="btnUp" class="btn icon-only" title="Go up one level (Alt+Up)" aria-label="Go up one level" data-drop-path="" data-ico="up"></button>
       </div>
       <div id="addressBox" class="address-box" title="Current path. Click to type a path (Alt+D).">
         <span class="addr-ico" data-ico="folder"></span>
@@ -40,30 +40,34 @@ try {
         <input id="searchInput" class="search" type="search" placeholder="Search this folder…" autocomplete="off" aria-label="Search by name">
       </div>
       <label class="switch ai-switch" title="Show or hide the Local AI panel">
-        <span>AI panel</span>
-        <input type="checkbox" id="aiToggle">
+        <span class="ai-chip-ico" data-ico="sparkles"></span>
+        <span class="ai-label">AI panel</span>
+        <input type="checkbox" id="aiToggle" aria-label="Local AI panel">
         <span class="slider"></span>
       </label>
-      <button id="btnSettings" class="btn icon-only" title="Settings" aria-haspopup="true" aria-expanded="false" data-ico="settings"></button>
+      <button id="btnSettings" class="btn icon-only" title="Settings" aria-label="Settings" aria-haspopup="true" aria-expanded="false" data-ico="settings"></button>
     </div>
-    <div class="toolbar">
-      <button id="btnNew" class="btn primary" title="New folder (Ctrl+Shift+N)" aria-haspopup="menu" aria-expanded="false"><span class="btn-ico" data-ico="newFolder"></span><span>New</span><span class="caret">▾</span></button>
-      <button id="btnOpen" class="btn"><span class="btn-ico" data-ico="open"></span><span class="btn-label" id="btnOpenLabel">Open</span></button>
+    <div class="toolbar" role="toolbar" aria-label="File actions">
+      <button id="btnNew" class="btn primary" title="New (Ctrl+Shift+N)" aria-haspopup="menu" aria-expanded="false"><span class="btn-ico" data-ico="newFolder"></span><span>New</span><span class="caret" data-ico="chevronDown"></span></button>
+      <button id="btnOpen" class="btn" title="Open (Enter)" aria-label="Open"><span class="btn-ico" data-ico="open"></span><span class="btn-label" id="btnOpenLabel">Open</span></button>
+      <span class="tb-sep" aria-hidden="true"></span>
       <button id="btnCut" class="btn" title="Cut (Ctrl+X)"><span class="btn-ico" data-ico="cut"></span><span>Cut</span></button>
       <button id="btnCopy" class="btn" title="Copy (Ctrl+C)"><span class="btn-ico" data-ico="copy"></span><span>Copy</span></button>
       <button id="btnPaste" class="btn" title="Paste (Ctrl+V)"><span class="btn-ico" data-ico="paste"></span><span>Paste</span></button>
-      <button id="btnRename" class="btn"><span class="btn-ico" data-ico="rename"></span><span>Rename</span></button>
-      <button id="btnDelete" class="btn danger"><span class="btn-ico" data-ico="delete"></span><span>Delete</span></button>
-      <button id="btnRefresh" class="btn" title="Refresh (F5)" data-ico="refresh"></button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <button id="btnRename" class="btn" title="Rename (F2)" aria-label="Rename"><span class="btn-ico" data-ico="rename"></span><span>Rename</span></button>
+      <button id="btnDelete" class="btn danger" title="Delete (Delete key)" aria-label="Delete"><span class="btn-ico" data-ico="delete"></span><span>Delete</span></button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <button id="btnRefresh" class="btn icon-only" title="Refresh (F5)" aria-label="Refresh" data-ico="refresh"></button>
       <div class="spacer"></div>
-      <select id="sortKey" class="select" title="Sort by">
+      <select id="sortKey" class="select" title="Sort by" aria-label="Sort by">
         <option value="name">Sort: Name</option>
         <option value="mtime">Sort: Modified</option>
         <option value="type">Sort: Type</option>
         <option value="size">Sort: Size</option>
       </select>
       <button id="btnSortDir" class="btn small" title="Sort direction">A→Z</button>
-      <button id="btnViewMenu" class="btn" title="View options" aria-haspopup="menu" aria-expanded="false"><span class="btn-ico" data-ico="view"></span><span>View</span><span class="caret">▾</span></button>
+      <button id="btnViewMenu" class="btn" title="View options" aria-haspopup="menu" aria-expanded="false"><span class="btn-ico" data-ico="view"></span><span>View</span><span class="caret" data-ico="chevronDown"></span></button>
     </div>
   </header>
 
@@ -79,23 +83,26 @@ try {
 
     <aside id="aiPanel" class="ai-panel" hidden>
       <div class="ai-head">
-        <div>
-          <div class="ai-title">Local AI (Ollama)</div>
-          <div id="aiModelLine" class="ai-sub">Checking…</div>
+        <div class="ai-head-main">
+          <span class="ai-logo" data-ico="sparkles"></span>
+          <div>
+            <div class="ai-title">Local AI</div>
+            <div id="aiModelLine" class="ai-sub">Ollama · Checking…</div>
+          </div>
         </div>
-        <button id="btnAiRecheck" class="btn small" type="button">Check</button>
+        <button id="btnAiRecheck" class="btn ghost small" type="button" title="Check the local Ollama connection"><span class="btn-ico" data-ico="refresh"></span><span>Check</span></button>
       </div>
       <div id="aiAlert" class="ai-alert" hidden></div>
       <div class="ai-target">
-        <select id="aiModel" class="select" title="Ollama model"></select>
+        <select id="aiModel" class="select" title="Ollama model" aria-label="Ollama model"></select>
         <div id="aiTargetLine" class="ai-target-line">Select one file or folder.</div>
       </div>
       <div id="aiMessages" class="ai-messages"></div>
       <form id="aiForm" class="ai-form">
-        <textarea id="aiQuestion" rows="2" placeholder="Ask about the selected file or folder…"></textarea>
-        <button id="btnAiSend" class="btn primary" type="submit">Ask</button>
+        <textarea id="aiQuestion" rows="2" placeholder="Ask about the selected file or folder…" aria-label="Ask the local model"></textarea>
+        <button id="btnAiSend" class="btn primary ai-send" type="submit"><span class="btn-ico" data-ico="send"></span><span>Ask</span></button>
       </form>
-      <div class="ai-foot">Runs fully offline on this computer. No web search, no outside service.</div>
+      <div class="ai-foot"><span class="ai-foot-ico" data-ico="lock"></span><span>Runs fully offline on this computer. No web search, no outside service.</span></div>
     </aside>
   </main>
 
@@ -108,11 +115,18 @@ try {
   </footer>
 </div>
 
-<div id="settingsPop" class="settings-pop" role="dialog" aria-label="Settings" hidden>
+<div id="settingsPop" class="settings-pop" role="dialog" aria-label="Settings" tabindex="-1" hidden>
   <div class="settings-head">
-    <h2>Settings</h2>
-    <button id="btnSettingsClose" class="btn ghost small" type="button" data-ico="close" title="Close"></button>
+    <div class="settings-head-main">
+      <span class="settings-logo" data-ico="settings"></span>
+      <div>
+        <h2>Settings</h2>
+        <div class="settings-sub">Make File Explorer look and work your way.</div>
+      </div>
+    </div>
+    <button id="btnSettingsClose" class="btn ghost small icon-only" type="button" data-ico="close" title="Close settings" aria-label="Close settings"></button>
   </div>
+  <div class="settings-section">Appearance</div>
   <div class="setting-row">
     <div class="setting-label">Theme</div>
     <div class="seg" data-setting="theme">
@@ -125,7 +139,7 @@ try {
     <div class="setting-label">Accent color</div>
     <div class="swatches" id="accentRow">
       <button type="button" class="swatch" data-accent="blue" style="--sw:#2563eb" title="Blue" aria-label="Blue"></button>
-      <button type="button" class="swatch" data-accent="teal" style="--sw:#0d9488" title="Teal" aria-label="Teal"></button>
+      <button type="button" class="swatch" data-accent="teal" style="--sw:#0f766e" title="Teal" aria-label="Teal"></button>
       <button type="button" class="swatch" data-accent="violet" style="--sw:#7c3aed" title="Violet" aria-label="Violet"></button>
       <button type="button" class="swatch" data-accent="amber" style="--sw:#d97706" title="Amber" aria-label="Amber"></button>
       <button type="button" class="swatch" data-accent="rose" style="--sw:#e11d48" title="Rose" aria-label="Rose"></button>
@@ -138,6 +152,7 @@ try {
       <button type="button" data-value="compact">Compact</button>
     </div>
   </div>
+  <div class="settings-section">Behavior</div>
   <div class="setting-row">
     <div class="setting-label">Click to open</div>
     <div class="seg" data-setting="clickOpen">
@@ -165,10 +180,11 @@ try {
       <span class="slider"></span>
     </label>
   </div>
+  <div class="settings-section">Updates</div>
   <div class="setting-row update-row" id="updateRow">
     <div class="update-head">
       <div>
-        <div class="setting-label">Updates</div>
+        <div class="setting-label">App updates</div>
         <div class="setting-hint" id="updateVersion">File Explorer</div>
       </div>
       <button id="btnCheckUpdate" class="btn small" type="button">Check for updates</button>
@@ -178,7 +194,7 @@ try {
     <button id="btnInstallUpdate" class="btn primary small update-install" type="button" hidden>Update now</button>
   </div>
   <div class="settings-foot">
-    <button id="btnSettingsReset" class="btn small" type="button">Reset to defaults</button>
+    <button id="btnSettingsReset" class="btn ghost small" type="button">Reset to defaults</button>
   </div>
 </div>
 

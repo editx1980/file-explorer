@@ -31,6 +31,16 @@
     music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
     videos: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 10l4-2.5v9L17 14"/>',
     drive: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15h18"/><circle cx="7.2" cy="17.2" r=".9" fill="currentColor" stroke="none"/><path d="M11 17.2h5"/>',
+    chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    sparkles: '<path d="M11 3.5l1.7 4.4 4.4 1.7-4.4 1.7L11 15.7 9.3 11.3 4.9 9.6l4.4-1.7z"/><path d="M18 14l.9 2.2 2.2.9-2.2.9L18 20.2l-.9-2.2-2.2-.9 2.2-.9z"/>',
+    send: '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    archive: '<path d="M4 8.5L12 4l8 4.5v7L12 20l-8-4.5v-7z"/><path d="M4 8.5l8 4.5 8-4.5"/><path d="M12 13v7"/>',
+    code: '<path d="M8.5 8L4.5 12l4 4"/><path d="M15.5 8l4 4-4 4"/><path d="M13.5 6l-3 12"/>',
+    app: '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
+    pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h5"/>',
+    sheet: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14"/>',
   };
 
   const FILLED_ICONS = new Set(['folder']);
@@ -42,7 +52,7 @@
 
   function injectStaticIcons() {
     document.querySelectorAll('[data-ico]').forEach((el) => {
-      el.innerHTML = icon(el.dataset.ico) + (el.classList.contains('btn') && el.id === 'btnSettingsClose' ? '' : '');
+      el.innerHTML = icon(el.dataset.ico);
     });
   }
 
@@ -128,6 +138,48 @@
     Home: 'home', Desktop: 'desktop', Documents: 'documents', Downloads: 'downloads',
     Pictures: 'pictures', Music: 'music', Videos: 'videos',
   };
+  const PLACE_TONES = {
+    Home: 'accent', Desktop: 'blue', Documents: 'indigo', Downloads: 'emerald',
+    Pictures: 'rose', Music: 'purple', Videos: 'orange', folder: 'amber', drive: 'slate',
+  };
+
+  // File type groups. Each group gets its own icon and color tile.
+  const CAT_ICON = {
+    folder: 'folder', image: 'pictures', doc: 'documents', pdf: 'pdf', archive: 'archive',
+    audio: 'music', video: 'videos', code: 'code', app: 'app', sheet: 'sheet', file: 'file',
+  };
+  const EXT_CATS = {
+    image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif', 'tif', 'tiff'],
+    pdf: ['pdf'],
+    archive: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz'],
+    audio: ['mp3', 'wav', 'flac', 'ogg', 'm4a', 'aac', 'wma'],
+    video: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'wmv', 'm4v'],
+    code: ['js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'json', 'html', 'htm', 'css', 'scss', 'xml', 'py', 'java', 'c', 'cpp', 'h', 'cs', 'go', 'rs', 'rb', 'php', 'sh', 'ps1', 'bat', 'cmd', 'yml', 'yaml', 'toml'],
+    sheet: ['xls', 'xlsx', 'csv', 'ods'],
+    doc: ['txt', 'md', 'rtf', 'log', 'ini', 'cfg', 'doc', 'docx', 'odt', 'ppt', 'pptx'],
+    app: ['exe', 'dll', 'msi', 'com', 'lnk'],
+  };
+  const EXT_TO_CAT = {};
+  for (const [cat, list] of Object.entries(EXT_CATS)) for (const ext of list) EXT_TO_CAT[ext] = cat;
+
+  function extOfName(name) {
+    const i = String(name || '').lastIndexOf('.');
+    return i > 0 ? String(name).slice(i + 1).toLowerCase() : '';
+  }
+  function categoryOf(name, isDir, ext) {
+    if (isDir) return 'folder';
+    return EXT_TO_CAT[(ext || extOfName(name)).toLowerCase()] || 'file';
+  }
+  function typeIconHtml(name, isDir, ext) {
+    const cat = categoryOf(name, isDir, ext);
+    return `<span class="icon tone-${cat}">${icon(CAT_ICON[cat])}</span>`;
+  }
+  function fileIconHtml(item) {
+    return typeIconHtml(item.name, item.isDir, item.ext);
+  }
+  function recentIconHtml(r) {
+    return typeIconHtml(r.name, !!r.isDir);
+  }
 
   const HOME = '::home::';
   const VIEW_KEYS = ['xlarge', 'large', 'medium', 'small', 'listview', 'details', 'tiles', 'content'];
@@ -220,7 +272,14 @@
   }
 
   function openSettings() {
-    $('settingsPop').hidden = false;
+    const pop = $('settingsPop');
+    pop.hidden = false;
+    const r = $('btnSettings').getBoundingClientRect();
+    const top = Math.round(r.bottom + 8);
+    pop.style.top = top + 'px';
+    pop.style.right = Math.max(10, Math.round(window.innerWidth - r.right)) + 'px';
+    pop.style.maxHeight = Math.max(200, window.innerHeight - top - 12) + 'px';
+    pop.focus({ preventScroll: true });
     $('btnSettings').setAttribute('aria-expanded', 'true');
     loadUpdateStatus();
   }
@@ -472,32 +531,44 @@
     $('btnForward').disabled = state.historyIndex >= state.history.length - 1;
   }
 
-  function renderSidebar() {
-    const box = $('sidebar');
-    const p = state.places;
-    if (!p) { box.innerHTML = ''; return; }
-    const homeRow = `<button class="sidebar-item" data-home="1" title="Home"><span class="icon">${icon('home')}</span><span class="label-wrap"><span class="label">Home</span></span></button>`;
-    const quick = [];
+  // One list of Quick access places for the sidebar and the Home page.
+  function quickPlaces(p) {
+    const out = [];
     const seen = new Set();
     for (const pin of state.pins) {
       const key = normPathKey(pin);
       if (seen.has(key)) continue;
       seen.add(key);
-      quick.push({ path: pin, name: quickLabel(pin), pinned: true, icon: 'folder' });
+      out.push({ path: pin, name: quickLabel(pin), pinned: true, icon: 'folder', tone: 'amber', sub: 'Pinned' });
     }
-    for (const q of p.quick) {
+    for (const q of (p ? p.quick : [])) {
       if (q.name === 'Home') continue;
       const key = normPathKey(q.path);
       if (seen.has(key)) continue;
       seen.add(key);
-      quick.push({ path: q.path, name: q.name, pinned: false, icon: PLACE_ICONS[q.name] || 'folder' });
+      out.push({ path: q.path, name: q.name, pinned: false, icon: PLACE_ICONS[q.name] || 'folder', tone: PLACE_TONES[q.name] || 'amber', sub: 'Folder' });
     }
-    const rowHtml = (it, extra) => `<button class="sidebar-item" data-path="${esc(it.path)}" data-drop-path="${esc(it.path)}"${extra || ''} title="${esc(it.path)}">`
-      + `<span class="icon">${icon(it.icon || 'folder')}</span>`
-      + `<span class="label-wrap"><span class="label">${esc(it.name)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ''}</span></button>`;
+    return out;
+  }
+
+  function renderSidebar() {
+    const box = $('sidebar');
+    const p = state.places;
+    if (!p) { box.innerHTML = ''; return; }
+    const homeRow = `<button class="sidebar-item" data-home="1" title="Home"><span class="icon tone-accent">${icon('home')}</span><span class="label-wrap"><span class="label">Home</span></span></button>`;
+    const quick = quickPlaces(p);
+    const rowHtml = (it, extra) => {
+      const pct = it.usedPct != null ? Math.max(3, Math.min(100, Math.round(it.usedPct))) : null;
+      const meter = pct != null ? `<span class="meter" aria-hidden="true"><span style="width:${pct}%"></span></span>` : '';
+      return `<button class="sidebar-item" data-path="${esc(it.path)}" data-drop-path="${esc(it.path)}"${extra || ''} title="${esc(it.path)}">`
+        + `<span class="icon tone-${esc(it.tone || 'amber')}">${icon(it.icon || 'folder')}</span>`
+        + `<span class="label-wrap"><span class="label">${esc(it.name)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ''}${meter}</span></button>`;
+    };
     const quickHtml = quick.map((it) => rowHtml(it, it.pinned ? ' data-pin="1"' : '')).join('');
     const driveHtml = p.drives.map((d) => rowHtml({
-      path: d.path, name: d.name, icon: 'drive', sub: d.free != null ? formatSize(d.free) + ' free' : '',
+      path: d.path, name: d.name, icon: 'drive', tone: 'slate',
+      sub: d.free != null ? formatSize(d.free) + ' free' : '',
+      usedPct: d.free != null && d.total ? ((d.total - d.free) / d.total) * 100 : null,
     })).join('');
     const note = p.restricted ? '<div class="sidebar-note">Navigation is limited to the start folder.</div>' : '';
     box.innerHTML = homeRow
@@ -626,6 +697,7 @@
 
   // ---------- Rendering ----------
   function render() {
+    document.body.classList.toggle('checkboxes-on', !!state.settings.checkBoxes);
     renderTabs();
     renderPath();
     renderToolbar();
@@ -649,11 +721,14 @@
   function renderTabs() {
     const strip = $('tabStrip');
     if (!strip) return;
-    strip.innerHTML = state.tabs.map((t) => `<div class="tab${t.id === state.activeTabId ? ' active' : ''}" role="tab" aria-selected="${t.id === state.activeTabId}" data-tab="${t.id}" title="${esc(tabTitle(t))}">`
-      + `<span class="tab-ico">${icon(t.path === HOME || !t.path ? 'home' : 'folder')}</span>`
-      + `<span class="tab-title">${esc(tabTitle(t))}</span>`
-      + `<button class="tab-close" type="button" data-close-tab="${t.id}" title="Close tab (Ctrl+W)" aria-label="Close tab">×</button></div>`).join('')
-      + '<button id="btnNewTab" class="tab-new" type="button" title="New tab (Ctrl+T)" aria-label="New tab">+</button>';
+    strip.innerHTML = state.tabs.map((t) => {
+      const isHome = t.path === HOME || !t.path;
+      return `<div class="tab${t.id === state.activeTabId ? ' active' : ''}" role="tab" aria-selected="${t.id === state.activeTabId}" data-tab="${t.id}" title="${esc(tabTitle(t))}">`
+        + `<span class="tab-ico${isHome ? ' is-home' : ''}">${icon(isHome ? 'home' : 'folder')}</span>`
+        + `<span class="tab-title">${esc(tabTitle(t))}</span>`
+        + `<button class="tab-close" type="button" data-close-tab="${t.id}" title="Close tab (Ctrl+W)" aria-label="Close tab">${icon('close')}</button></div>`;
+    }).join('')
+      + `<button id="btnNewTab" class="tab-new" type="button" title="New tab (Ctrl+T)" aria-label="New tab">${icon('plus')}</button>`;
   }
 
   function renderPath() {
@@ -686,7 +761,9 @@
     $('btnCut').disabled = sel.length === 0;
     $('btnCopy').disabled = sel.length === 0;
     $('btnPaste').disabled = atHome || !state.clipboard || state.clipboard.paths.length === 0;
-    $('btnOpenLabel').textContent = sel.length === 1 && sel[0].isDir ? 'Open folder' : 'Open';
+    const openLabel = sel.length === 1 && sel[0].isDir ? 'Open folder' : 'Open';
+    $('btnOpenLabel').textContent = openLabel;
+    $('btnOpen').setAttribute('aria-label', openLabel);
     $('sortKey').value = state.sortKey;
     $('btnSortDir').textContent = state.sortDir === 1
       ? (state.sortKey === 'name' ? 'A→Z' : '↑ Asc')
@@ -712,7 +789,7 @@
     const sel = state.selection.has(item.path) ? ' selected' : '';
     const hidden = item.hidden ? ' is-hidden' : '';
     const cut = isCutPath(item.path) ? ' cut' : '';
-    const ico = item.isDir ? icon('folder', 'ico-folder') : icon('file', 'ico-file');
+    const ico = fileIconHtml(item);
     const shown = esc(displayName(item));
     const rel = state.searchItems !== null ? `<span class="rel" title="${esc(item.rel)}">${esc(item.rel)}</span>` : '';
     const cls = `item${sel}${hidden}${cut}${item.isDir ? ' is-dir' : ''}`;
@@ -721,23 +798,23 @@
     const view = state.view;
     if (view === 'details') {
       return `<div class="row ${cls}" ${common}>
-        <div class="c-name">${chk}<span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>
+        <div class="c-name">${chk}${ico}<span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>
         <div class="c-date">${esc(formatDate(item.mtime))}</div>
         <div class="c-type">${esc(item.type || (item.isDir ? 'File folder' : 'File'))}</div>
         <div class="c-size">${item.isDir || item.size == null ? '' : esc(formatSize(item.size))}</div>
       </div>`;
     }
     if (view === 'listview') {
-      return `<div class="row ${cls}" ${common}>${chk}<span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>`;
+      return `<div class="row ${cls}" ${common}>${chk}${ico}<span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>`;
     }
     if (view === 'content') {
-      return `<div class="row ${cls}" ${common}>${chk}<span class="icon">${ico}</span><div class="c-body"><span class="name" title="${esc(item.name)}">${shown}</span><span class="c-meta">${esc(metaText(item))}</span>${rel}</div></div>`;
+      return `<div class="row ${cls}" ${common}>${chk}${ico}<div class="c-body"><span class="name" title="${esc(item.name)}">${shown}</span><span class="c-meta">${esc(metaText(item))}</span>${rel}</div></div>`;
     }
     if (view === 'tiles') {
-      return `<div class="${cls} tile" ${common}>${chk}<span class="icon">${ico}</span><div class="tile-text"><span class="name" title="${esc(item.name)}">${shown}</span><span class="c-meta">${esc(metaText(item))}</span>${rel}</div></div>`;
+      return `<div class="${cls}" ${common}>${chk}${ico}<div class="tile-text"><span class="name" title="${esc(item.name)}">${shown}</span><span class="c-meta">${esc(metaText(item))}</span>${rel}</div></div>`;
     }
     // small, medium, large and extra large icon views
-    return `<div class="${cls}" ${common}>${chk}<span class="icon">${ico}</span><span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>`;
+    return `<div class="${cls}" ${common}>${chk}${ico}<span class="name" title="${esc(item.name)}">${shown}</span>${rel}</div>`;
   }
 
   function renderFiles() {
@@ -759,12 +836,13 @@
       return;
     }
     if (state.view === 'details') {
-      const arrow = (key) => (state.sortKey === key ? (state.sortDir === 1 ? ' ▲' : ' ▼') : '');
+      const arrow = (key) => (state.sortKey === key ? `<span class="sort-ind">${state.sortDir === 1 ? '▲' : '▼'}</span>` : '');
+      const sorted = (key) => (state.sortKey === key ? ' sorted' : '');
       area.innerHTML = `<div class="row head">`
-        + `<div class="c-name c-sort" data-sort="name">Name${arrow('name')}</div>`
-        + `<div class="c-date c-sort" data-sort="mtime">Date modified${arrow('mtime')}</div>`
-        + `<div class="c-type c-sort" data-sort="type">Type${arrow('type')}</div>`
-        + `<div class="c-size c-sort" data-sort="size">Size${arrow('size')}</div></div>`
+        + `<div class="c-name c-sort${sorted('name')}" data-sort="name"><span>Name</span>${arrow('name')}</div>`
+        + `<div class="c-date c-sort${sorted('mtime')}" data-sort="mtime"><span>Date modified</span>${arrow('mtime')}</div>`
+        + `<div class="c-type c-sort${sorted('type')}" data-sort="type"><span>Type</span>${arrow('type')}</div>`
+        + `<div class="c-size c-sort${sorted('size')}" data-sort="size"><span>Size</span>${arrow('size')}</div></div>`
         + items.map(itemRowHtml).join('');
       return;
     }
@@ -772,31 +850,30 @@
   }
 
   function homeHtml() {
-    const p = state.places;
-    const seen = new Set();
-    const quick = [];
-    for (const pin of state.pins) {
-      const key = normPathKey(pin);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      quick.push({ name: quickLabel(pin), path: pin, icon: 'folder', sub: 'Pinned' });
-    }
-    for (const q of (p ? p.quick : [])) {
-      if (q.name === 'Home') continue;
-      const key = normPathKey(q.path);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      quick.push({ name: q.name, path: q.path, icon: PLACE_ICONS[q.name] || 'folder', sub: 'Folder' });
-    }
+    const quick = quickPlaces(state.places);
+    const pinCount = quick.filter((q) => q.pinned).length;
     const cards = quick.map((q) => `<button class="home-card" type="button" data-path="${esc(q.path)}" title="${esc(q.path)}">`
-      + `<span class="icon">${icon(q.icon)}</span><span class="label-wrap"><span class="label">${esc(q.name)}</span><span class="sub">${esc(q.sub)}</span></span></button>`).join('');
+      + `<span class="icon tone-${esc(q.tone || 'amber')}">${icon(q.icon)}</span><span class="label-wrap"><span class="label">${esc(q.name)}</span><span class="sub">${esc(q.sub)}</span></span>`
+      + `<span class="home-card-go">${icon('forward')}</span></button>`).join('');
     const recent = state.recent.map((r) => `<button class="recent-row" type="button" data-recent-path="${esc(r.path)}" title="${esc(r.path)}">`
-      + `<span class="icon">${icon('file', 'ico-file')}</span><span class="rtext"><span class="name">${esc(r.name)}</span><span class="rpath">${esc(r.path)}</span></span>`
+      + recentIconHtml(r)
+      + `<span class="rtext"><span class="name">${esc(r.name)}</span><span class="rpath">${esc(r.path)}</span></span>`
       + `<span class="rtime">${esc(r.time ? formatDate(r.time) : '')}</span></button>`).join('');
-    return `<div class="home"><h1>Home</h1><div class="home-sub">Your pinned folders, common folders, and recent files.</div>`
-      + `<div class="home-section"><h2>Quick access</h2><div class="home-grid">${cards || '<div class="home-empty">No folders yet.</div>'}</div></div>`
-      + `<div class="home-section"><h2>Recent files</h2>${recent ? `<div class="home-recent">${recent}</div>` : '<div class="home-empty">No recent files yet. Open a file and it will show here. Right-click a folder and choose "Pin to Quick access" to add it above.</div>'}</div>`
-      + '</div>';
+    const hero = `<section class="home-hero">
+        <div class="home-hero-main"><span class="home-hero-ico">${icon('home')}</span>
+          <div><h1>Home</h1><p class="home-sub">Your pinned folders, common places, and recent files in one spot.</p></div>
+        </div>
+        <div class="home-stats">
+          <div class="home-stat"><span class="home-stat-num">${quick.length}</span><span class="home-stat-label">Places</span></div>
+          <div class="home-stat"><span class="home-stat-num">${pinCount}</span><span class="home-stat-label">Pinned</span></div>
+          <div class="home-stat"><span class="home-stat-num">${state.recent.length}</span><span class="home-stat-label">Recent</span></div>
+        </div>
+      </section>`;
+    const quickSection = `<div class="home-section"><div class="home-section-head"><h2>Quick access</h2><span class="home-count">${quick.length}</span></div>`
+      + (cards ? `<div class="home-grid">${cards}</div>` : '<div class="home-empty">No folders yet.</div>') + '</div>';
+    const recentSection = `<div class="home-section"><div class="home-section-head"><h2>Recent files</h2><span class="home-count">${state.recent.length}</span></div>`
+      + (recent ? `<div class="home-recent">${recent}</div>` : '<div class="home-empty">No recent files yet. Open a file and it will show here. Right-click a folder and choose "Pin to Quick access" to add it above.</div>') + '</div>';
+    return `<div class="home">${hero}${quickSection}${recentSection}</div>`;
   }
 
   function renderSearchInfo() {
@@ -830,7 +907,7 @@
   // ---------- Side pane (preview and details) ----------
   let paneRequest = 0;
   function paneShell(title, body) {
-    return `<div class="pane-head"><span class="pane-title">${esc(title)}</span><button class="pane-close" type="button" title="Close pane" aria-label="Close pane">×</button></div><div class="pane-body">${body}</div>`;
+    return `<div class="pane-head"><span class="pane-title">${esc(title)}</span><button class="pane-close" type="button" title="Close pane" aria-label="Close pane">${icon('close')}</button></div><div class="pane-body">${body}</div>`;
   }
   function paneInfoRows(rows) {
     return '<div class="pane-rows">' + rows.map((r) => `<div class="pane-row"><span class="k">${esc(r[0])}</span><span class="v">${esc(r[1])}</span></div>`).join('') + '</div>';
@@ -1644,9 +1721,9 @@
     const box = $('aiMessages');
     if (state.aiMessages.length === 0) {
       const target = state.aiTarget;
-      box.innerHTML = `<div class="ai-empty">${target
+      box.innerHTML = `<div class="ai-empty"><span class="ai-empty-ico">${icon('sparkles')}</span><div>${target
         ? 'Ask a question about <strong>' + esc(target.name) + '</strong>. Before any file text is sent, you will see exactly what is sent and can cancel.'
-        : 'Select one file or folder, then ask a question about it. Before any file text is sent, you will see exactly what is sent and can cancel.'}</div>`;
+        : 'Select one file or folder, then ask a question about it. Before any file text is sent, you will see exactly what is sent and can cancel.'}</div></div>`;
       return;
     }
     box.innerHTML = state.aiMessages.map((m) => {
@@ -2009,7 +2086,7 @@
       closeMenu();
     });
     window.addEventListener('blur', () => closeMenu());
-    window.addEventListener('resize', () => closeMenu());
+    window.addEventListener('resize', () => { closeMenu(); closeSettings(); });
 
     // File area clicks
     $('fileArea').addEventListener('click', (e) => {
@@ -2112,9 +2189,10 @@
 
     // Keyboard shortcuts (like the built-in File Explorer)
     document.addEventListener('keydown', (e) => {
+      if ($('modalRoot').innerHTML) return;
+      if (e.key === 'Escape' && !$('settingsPop').hidden) { closeSettings(); return; }
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if ($('modalRoot').innerHTML) return;
       const ctrl = e.ctrlKey || e.metaKey;
       if (!$('menuPop').hidden) {
         if (e.key === 'Escape') { e.preventDefault(); closeMenu(); return; }
@@ -2125,10 +2203,7 @@
           closeMenu();
         }
       }
-      if (e.key === 'Escape') {
-        if (!$('settingsPop').hidden) { closeSettings(); return; }
-        return;
-      }
+      if (e.key === 'Escape') return;
       if (ctrl && !e.shiftKey && e.code === 'KeyT') { e.preventDefault(); newTab(); return; }
       if (ctrl && !e.shiftKey && e.code === 'KeyW') { e.preventDefault(); closeTab(state.activeTabId); return; }
       if (ctrl && e.code === 'Tab') { e.preventDefault(); cycleTab(e.shiftKey ? -1 : 1); return; }
